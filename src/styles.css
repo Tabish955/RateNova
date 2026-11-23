@@ -768,6 +768,11 @@ a:active {
   font-size: 0.78rem;
 }
 
+.prose-small {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
 .slip-row {
   display: flex;
   align-items: center;

@@ -54,7 +54,14 @@ export async function requestInsight(input: Request): Promise<Insight | null> {
       signal: controller.signal,
     })
 
-    if (!response.ok) return local('The insights endpoint did not answer.')
+    if (!response.ok) {
+      // A rate-limited caller still gets a true readout; the reason says why.
+      const reason =
+        response.status === 429
+          ? 'Too many requests for a written readout just now.'
+          : 'The insights endpoint did not answer.'
+      return local(reason)
+    }
 
     const data = (await response.json()) as Partial<Insight>
     if (typeof data.text !== 'string' || data.text.trim() === '') return local('The insights endpoint sent no text.')
