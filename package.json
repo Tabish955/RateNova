@@ -1,9 +1,9 @@
 {
-  "name": "rate-sheet",
+  "name": "ratenova",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Reference currency converter: dated mid-market rates for currencies, crypto and metals.",
+  "description": "Reference currency converter: dated daily rates for currencies, digital assets and metals.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

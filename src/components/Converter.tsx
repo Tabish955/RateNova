@@ -10,6 +10,7 @@ import {
   sanitizeAmountInput,
 } from '../lib/format'
 import { BRAND } from '../lib/brand'
+import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
 import { ChevronDown, CopyIcon, RefreshIcon, SwapIcon } from './icons'
 
@@ -174,6 +175,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
             onClick={() => setPicker('from')}
             aria-haspopup="dialog"
           >
+            <CurrencyMark code={from} size="lg" />
             <span className="ccy-code">{from}</span>
             <span className="ccy-name">{fromName ?? 'Currency'}</span>
             <ChevronDown />
@@ -218,6 +220,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
             onClick={() => setPicker('to')}
             aria-haspopup="dialog"
           >
+            <CurrencyMark code={to} size="lg" />
             <span className="ccy-code">{to}</span>
             <span className="ccy-name">{toName ?? 'Currency'}</span>
             <ChevronDown />

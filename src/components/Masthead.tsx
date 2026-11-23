@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { BRAND } from '../lib/brand'
 import { useTheme } from '../theme'
+import { Logo } from './Logo'
 
 export function Masthead() {
   const { theme, setTheme } = useTheme()
@@ -9,8 +10,7 @@ export function Masthead() {
     <header className="masthead">
       <div className="shell masthead-inner">
         <NavLink to="/" className="brand" aria-label={`${BRAND.name}, home`}>
-          <span className="brand-first">Rate</span>
-          <span className="brand-second">Sheet</span>
+          <Logo size={30} />
         </NavLink>
 
         <nav className="primary-nav" aria-label="Primary">
@@ -18,7 +18,7 @@ export function Masthead() {
             Convert
           </NavLink>
           <NavLink to="/rates" className="nav-link">
-            Rate sheet
+            Rates
           </NavLink>
           <NavLink to="/method" className="nav-link">
             Method

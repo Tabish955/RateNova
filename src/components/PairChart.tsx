@@ -3,6 +3,7 @@ import { useHistory } from '../hooks/data'
 import { formatDateShort, formatPercent, formatRate } from '../lib/format'
 import { RANGES, type RangeKey } from '../lib/store'
 import { DirectionCaret } from './icons'
+import { InsightPanel } from './InsightPanel'
 
 type Props = {
   from: string
@@ -76,7 +77,8 @@ export function PairChart({ from, to }: Props) {
       : `History of ${from} to ${to} is not available yet.`
 
   return (
-    <figure className="chart">
+    <div className="chart-column">
+      <figure className="chart">
       <div className="chart-head">
         <div>
           <p className="label">The pair, over time</p>
@@ -203,6 +205,11 @@ export function PairChart({ from, to }: Props) {
           'Daily files from the same source as the converter.'
         )}
       </figcaption>
-    </figure>
+      </figure>
+
+      {history.status === 'ready' && model ? (
+        <InsightPanel from={from} to={to} range={RANGES[range].label} points={points} />
+      ) : null}
+    </div>
   )
 }

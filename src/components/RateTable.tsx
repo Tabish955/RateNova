@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, DownloadIcon, StarIcon } from './icons'
 import { CurrencyPicker } from './CurrencyPicker'
-import { kindFor, nameFor, type Currency } from '../lib/currencies'
+import { kindFor, nameFor, type Currency, type CurrencyKind } from '../lib/currencies'
+import { UNIT_TAG } from '../lib/units'
+import { CurrencyMark } from './CurrencyMark'
 import { formatRate } from '../lib/format'
 import type { RatesSnapshot } from '../lib/store'
 import type { Status } from '../hooks/data'
@@ -22,7 +24,7 @@ type Props = {
 }
 
 type SortKey = 'code' | 'rate'
-type Row = { code: string; name: string; rate: number; kind: 'fiat' | 'asset' }
+type Row = { code: string; name: string; rate: number; kind: CurrencyKind }
 
 export function RateTable({
   base,
@@ -196,10 +198,11 @@ export function RateTable({
                     <tr key={row.code}>
                       <th scope="row" className="row-name">
                         <Link to={`/convert/${base.toLowerCase()}-to-${row.code.toLowerCase()}`} className="sheet-link">
+                          <CurrencyMark code={row.code} size="sm" />
                           <span className="sheet-code">{row.code}</span>
                           <span className="sheet-name">{row.name}</span>
                         </Link>
-                        {row.kind === 'asset' && <span className="sheet-tag">Asset</span>}
+                        {UNIT_TAG[row.kind] && <span className="sheet-tag">{UNIT_TAG[row.kind]}</span>}
                       </th>
                       <td className="num">{formatRate(row.rate)}</td>
                       <td className="num col-inverse">{formatRate(1 / row.rate)}</td>

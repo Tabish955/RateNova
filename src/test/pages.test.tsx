@@ -20,20 +20,29 @@ describe('Pages', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /Know the rate before you move the money/i })).toBeInTheDocument()
     expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
-    expect(document.title).toContain('Rate Sheet')
+    expect(document.title).toContain('ratenova')
   })
 
-  it('navigates to the rate sheet and the method', async () => {
+  it('navigates to the rates page and the method', async () => {
     const user = userEvent.setup()
     renderAt('/')
 
     const nav = screen.getByRole('navigation', { name: 'Primary' })
-    await user.click(within(nav).getByRole('link', { name: 'Rate sheet' }))
+    await user.click(within(nav).getByRole('link', { name: 'Rates' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'The rate sheet' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /PKR/ })).toBeInTheDocument()
 
     await user.click(within(nav).getByRole('link', { name: 'Method' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Method and sources' })).toBeInTheDocument()
+  })
+
+  it('writes a readout under the chart from the published window', async () => {
+    renderAt('/')
+
+    const readout = await screen.findByRole('heading', { name: 'The readout' })
+    expect(readout).toBeInTheDocument()
+    expect(await screen.findByText(/This reads the published file/)).toBeInTheDocument()
+    expect(screen.getByText('From the rate file')).toBeInTheDocument()
   })
 
   it('switches theme in both directions', async () => {

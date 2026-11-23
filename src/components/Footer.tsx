@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BRAND } from '../lib/brand'
+import { Logo } from './Logo'
 
 export function Footer() {
   return (
@@ -7,7 +8,7 @@ export function Footer() {
       <div className="shell footer-inner">
         <div className="footer-brand">
           <p className="footer-wordmark">
-            Rate<span>Sheet</span>
+            <Logo size={24} />
           </p>
           <p className="footer-note">
             A reference tool, not a bank, broker or transfer service. Rates are indicative and published once a day.
@@ -17,7 +18,7 @@ export function Footer() {
         <nav className="footer-nav" aria-label="Footer">
           <p className="label">Pages</p>
           <Link to="/">Convert</Link>
-          <Link to="/rates">Rate sheet</Link>
+          <Link to="/rates">Rates</Link>
           <Link to="/method">Method and sources</Link>
         </nav>
 

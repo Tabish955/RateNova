@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img">
+  <title>Gold</title>
+  <path fill="#E7C568" d="M7 12h18l-3 4H10z"/>
+  <path fill="#C9A227" d="M10 16h12v6H10z"/>
+  <path fill="#A07E18" d="M22 16h3v6h-3z"/>
+  <path stroke="#FFF6DC" stroke-opacity=".55" stroke-width="1.1" stroke-linecap="round" d="M10.6 13.4h8.2"/>
+</svg>

@@ -1,6 +1,6 @@
 import { fetchHistory, fetchLatestRates, type HistoryPoint } from './api'
 
-const PREFIX = 'rs.'
+const PREFIX = 'rn.'
 
 type Stored<T> = { value: T; savedAt: number }
 

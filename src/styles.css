@@ -1,4 +1,4 @@
-/* Rate Sheet: tokens, then base, then components. No colour is used decoratively. */
+/* ratenova: tokens, then base, then components. No colour is used decoratively. */
 
 :root {
   --paper: #f4f0e6;
@@ -12,6 +12,9 @@
   --accent-soft: rgba(12, 92, 70, 0.07);
   --up: #1b6b4f;
   --down: #a33b2a;
+  --logo-tile: #16130d;
+  --logo-line: #f4f0e6;
+  --logo-spark: #79c4a6;
   --serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
   --sans: 'Libre Franklin Variable', 'Helvetica Neue', Arial, sans-serif;
   --max: 1180px;
@@ -31,6 +34,9 @@
   --accent-soft: rgba(121, 196, 166, 0.1);
   --up: #79c4a6;
   --down: #e08a72;
+  --logo-tile: #f4f0e6;
+  --logo-line: #16130d;
+  --logo-spark: #0c5c46;
   color-scheme: dark;
 }
 
@@ -235,23 +241,32 @@ a:active {
 
 .brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.24em;
-  font-family: var(--serif);
-  font-size: clamp(1.45rem, 2.4vw, 1.7rem);
-  line-height: 1;
-  letter-spacing: -0.025em;
+  align-items: center;
   color: var(--ink);
   text-decoration: none;
 }
 
-.brand-first {
-  font-style: italic;
-  font-weight: 500;
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.brand-second {
-  font-weight: 600;
+.logo-mark {
+  flex: 0 0 auto;
+  border-radius: 27%;
+}
+
+.wordmark {
+  font-family: var(--serif);
+  font-size: clamp(1.32rem, 2.1vw, 1.5rem);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1;
+}
+
+.footer-wordmark .wordmark {
+  font-size: 1.18rem;
 }
 
 .primary-nav {
@@ -350,7 +365,7 @@ a:active {
 
 .tick {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   padding: 14px 18px;
   border-right: 1px solid var(--rule);
@@ -368,6 +383,179 @@ a:active {
 .tick-rate {
   font-size: 0.92rem;
   font-weight: 600;
+}
+
+/* Readout: the chart's sentences */
+
+.chart-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.readout {
+  margin-top: clamp(16px, 2.4vw, 24px);
+  padding: 18px 20px 16px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+}
+
+.readout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.readout-title {
+  margin: 0;
+}
+
+.readout-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.readout-tag-ai {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.readout-text {
+  max-width: 64ch;
+  margin: 10px 0 14px;
+  font-family: var(--serif);
+  font-size: 1.04rem;
+  line-height: 1.55;
+}
+
+.readout-working {
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+}
+
+.readout-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.readout-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.readout-facts dt {
+  color: var(--ink-soft);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.readout-facts dd {
+  margin: 0;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marks: flags, coin logos, metal and unit glyphs */
+
+.mark {
+  --mark-size: 24px;
+  --mark-ring: rgba(22, 19, 13, 0.16);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mark--sm {
+  --mark-size: 18px;
+}
+
+.mark--md {
+  --mark-size: 24px;
+}
+
+.mark--lg {
+  --mark-size: 32px;
+}
+
+.mark--flag {
+  height: calc(var(--mark-size) * 0.75);
+  border-radius: 2px;
+  outline: 1px solid var(--mark-ring);
+  outline-offset: -1px;
+}
+
+.mark--art {
+  border-radius: 50%;
+}
+
+.mark--mono {
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: calc(var(--mark-size) * 0.34);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.mark-pair {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.mark-pair .mark + .mark {
+  margin-left: -6px;
+}
+
+.mark-pair .mark {
+  box-shadow: 0 0 0 2px var(--paper);
+  border-radius: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mark {
+    --mark-ring: rgba(241, 235, 221, 0.22);
+  }
+}
+
+:root[data-theme='dark'] .mark {
+  --mark-ring: rgba(241, 235, 221, 0.22);
+}
+
+:root[data-theme='light'] .mark {
+  --mark-ring: rgba(22, 19, 13, 0.16);
 }
 
 /* Hero and converter */
@@ -951,7 +1139,7 @@ a:active {
 
 .compare-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
@@ -1115,7 +1303,7 @@ a:active {
 
 .sheet-link {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 9px;
   min-height: 28px;
   color: var(--ink);
@@ -1239,6 +1427,21 @@ a:active {
 
 .pair-head h1 {
   max-width: none;
+}
+
+.pair-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.pair-title .mark--lg {
+  --mark-size: 40px;
+}
+
+.pair-title .mark--flag {
+  outline-width: 1px;
 }
 
 .pair-converter {
@@ -1382,13 +1585,6 @@ a:active {
 
 .footer-wordmark {
   margin: 0 0 10px;
-  font-family: var(--serif);
-  font-size: 1.3rem;
-  letter-spacing: -0.02em;
-}
-
-.footer-wordmark span {
-  font-style: italic;
 }
 
 .footer-note {
@@ -1522,7 +1718,7 @@ a:active {
 .picker-option {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-height: 48px;
   padding: 9px 18px;
@@ -1686,8 +1882,12 @@ a:active {
   }
 
   .ccy-trigger {
-    max-width: 128px;
+    max-width: 140px;
     padding-inline: 10px;
+  }
+
+  .ccy-trigger .mark--lg {
+    --mark-size: 22px;
   }
 
   .desk-meta {

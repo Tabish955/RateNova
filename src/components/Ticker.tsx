@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadRates, type RatesSnapshot } from '../lib/store'
 import { formatDateLong, formatRate } from '../lib/format'
+import { PairMark } from './CurrencyMark'
 
 const PAIRS = [
   { label: 'EUR/USD', base: 'eur', target: 'usd' },
@@ -50,6 +51,7 @@ export function Ticker() {
             const rate = snapshot?.rates[pair.target]
             return (
               <li key={pair.label} className="tick">
+                <PairMark from={pair.base} to={pair.target} />
                 <span className="tick-pair">{pair.label}</span>
                 <span className="tick-rate num">{rate ? formatRate(rate) : 'n/a'}</span>
               </li>
