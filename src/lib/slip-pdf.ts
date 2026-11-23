@@ -2,15 +2,15 @@
  * A slip as a PDF file, written by hand.
  *
  * The site ships no PDF library: a slip is a title, a handful of labelled
- * figures, an optional table of extra currencies, a note and a footer, and that
+ * figures, a table of extra pairs, a note and a footer, and that
  * is a small, well-specified corner of PDF. Building the file here keeps the
  * page weight unchanged, works offline, and means the exported file never leaves
  * the browser — the only thing a slip says about the visitor is what they typed.
  *
  * The artwork is handed in already rasterised (see `slip-marks.ts`): each mark
- * becomes a small RGB image object, placed beside its row. A code with no
- * artwork gets a monogram tile drawn in vector, so a long-tail coin still looks
- * deliberate rather than broken.
+ * becomes a small RGB image object, placed beside its row or beside both codes
+ * of a pair. A code with no artwork gets a monogram tile drawn in vector, so a
+ * long-tail coin still looks deliberate rather than broken.
  *
  * The output is PDF 1.4 with the two base-14 Helvetica faces and WinAnsi text,
  * so every reader opens it without an embedded font.
@@ -18,7 +18,8 @@
 
 export type SlipRow = { label: string; value: string; code?: string }
 
-export type SlipExtra = { code: string; name: string; rate: string; amount: string }
+/** A second conversion on the same slip: its own pair, rate and received amount. */
+export type SlipExtra = { from: string; to: string; send: string; rate: string; receive: string }
 
 /** Raw pixels, no alpha: what an image object wants. */
 export type SlipRaster = { width: number; height: number; rgb: Uint8Array }
@@ -197,20 +198,21 @@ function content(doc: SlipDocument): { ops: string; images: Placement[] } {
     y -= 6
     ops.push(text('F2', 9, ACCENT, MARGIN, y, 'ALSO ON THIS SLIP', 1.4))
     y -= 20
-    ops.push(text('F1', 8, SOFT, MARGIN, y, 'CODE', 1.1))
-    ops.push(text('F1', 8, SOFT, MARGIN + 80, y, 'NAME', 1.1))
-    ops.push(text('F1', 8, SOFT, MARGIN + 250, y, 'RATE', 1.1))
-    ops.push(text('F1', 8, SOFT, MARGIN + 390, y, 'AMOUNT', 1.1))
+    ops.push(text('F1', 8, SOFT, MARGIN + 34, y, 'PAIR', 1.1))
+    ops.push(text('F1', 8, SOFT, MARGIN + 152, y, 'CONVERTS', 1.1))
+    ops.push(text('F1', 8, SOFT, MARGIN + 254, y, 'RATE', 1.1))
+    ops.push(text('F1', 8, SOFT, MARGIN + 376, y, 'RECEIVES', 1.1))
     y -= 6
     ops.push(rule(y, RULE, 0.4))
-    y -= 16
+    y -= 17
     for (const extra of doc.extras) {
-      ops.push(mark(extra.code, MARGIN, y - 2, 13))
-      ops.push(text('F2', 10, INK, MARGIN + 22, y, extra.code))
-      ops.push(text('F1', 9.5, SOFT, MARGIN + 80, y, extra.name.slice(0, 26)))
-      ops.push(text('F1', 9.5, INK, MARGIN + 250, y, extra.rate))
-      ops.push(text('F1', 9.5, INK, MARGIN + 390, y, extra.amount))
-      y -= 21
+      ops.push(mark(extra.from, MARGIN, y - 2, 13))
+      ops.push(mark(extra.to, MARGIN + 16, y - 2, 13))
+      ops.push(text('F2', 10, INK, MARGIN + 34, y, `${extra.from} to ${extra.to}`))
+      ops.push(text('F1', 9, SOFT, MARGIN + 152, y, extra.send))
+      ops.push(text('F1', 8.5, SOFT, MARGIN + 254, y, extra.rate))
+      ops.push(text('F1', 9, INK, MARGIN + 376, y, extra.receive))
+      y -= 22
     }
   }
 

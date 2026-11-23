@@ -12,8 +12,20 @@ const DOC: SlipDocument = {
   ],
   pair: ['usd', 'pkr'] as [string, string],
   extras: [
-    { code: 'EUR', name: 'Euro', rate: '0.909029', amount: '90.90' },
-    { code: 'INR', name: 'Indian Rupee', rate: '92.8066', amount: '9,280.66' },
+    {
+      from: 'KWD',
+      to: 'PKR',
+      send: '100.00 KWD',
+      rate: '1 KWD = 903.271 PKR',
+      receive: '90,327.10 PKR',
+    },
+    {
+      from: 'USD',
+      to: 'EUR',
+      send: '100.00 USD',
+      rate: '1 USD = 0.909029 EUR',
+      receive: '90.90 EUR',
+    },
   ],
   note: 'Reference rate only. Banks, cards and exchange counters add their own spread and fees.',
   footer: 'Prepared 23 Nov 2026, 15:20 with ratenova',
@@ -35,15 +47,16 @@ describe('slip PDF', () => {
     expect(text).toContain('/BaseFont /Helvetica-Bold')
   })
 
-  it('prints the pair, the figures and every added currency', () => {
+  it('prints the pair, the figures and every added pair', () => {
     const text = asText(buildSlipPdf(DOC))
     expect(text).toContain('USD to PKR')
     expect(text).toContain('100.00 USD')
     expect(text).toContain('27,638.23 PKR')
     expect(text).toContain('ALSO ON THIS SLIP')
-    expect(text).toContain('EUR')
-    expect(text).toContain('INR')
-    expect(text).toContain('9,280.66')
+    expect(text).toContain('KWD to PKR')
+    expect(text).toContain('USD to EUR')
+    expect(text).toContain('1 KWD = 903.271 PKR')
+    expect(text).toContain('90,327.10 PKR')
   })
 
   it('leaves the table out when nothing was added', () => {

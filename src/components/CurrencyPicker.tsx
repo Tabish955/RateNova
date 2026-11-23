@@ -261,9 +261,6 @@ export function CurrencyPicker({
           </div>
 
           <p className="picker-foot">
-            {multiple && chosen
-              ? `${chosen.length} on the slip, six at most. `
-              : ''}
             {currencies
               ? `${currencies.length} codes today. Names and codes are listed as they are.`
               : 'Names and codes are listed as they are.'}
