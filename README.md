@@ -25,7 +25,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 36 tests: parsing, marks, converter, table, chart, readout, routing, theme
+npm test           # 37 tests: parsing, marks, converter, table, chart, readout, routing, theme
 ```
 
 `npm run dev` has no serverless functions, so the readout uses the arithmetic version. That is the intended fallback, not a failure.

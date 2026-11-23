@@ -36,6 +36,15 @@ describe('Pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Method and sources' })).toBeInTheDocument()
   })
 
+  it('writes a readout under the chart from the published window', async () => {
+    renderAt('/')
+
+    const readout = await screen.findByRole('heading', { name: 'The readout' })
+    expect(readout).toBeInTheDocument()
+    expect(await screen.findByText(/This reads the published file/)).toBeInTheDocument()
+    expect(screen.getByText('From the rate file')).toBeInTheDocument()
+  })
+
   it('switches theme in both directions', async () => {
     const user = userEvent.setup()
     renderAt('/')
