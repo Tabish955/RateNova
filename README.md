@@ -46,9 +46,22 @@ src/
   styles.css          tokens, base, components, breakpoints
 ```
 
-## Deployment
+## Deploy to Vercel
 
-It is a static single page app. Any static host works, but the host must rewrite unknown paths to `index.html` so `/rates`, `/method` and `/convert/usd-to-pkr` resolve on a hard load.
+The repo is ready to import. `vercel.json` states the settings explicitly instead of relying on detection:
+
+- framework `vite`, install `npm ci`, build `npm run build`, output `dist`
+- a rewrite of every unknown path to `index.html`, so `/rates`, `/method` and `/convert/usd-to-pkr` work on a hard load or a shared link
+- one year of immutable caching for hashed files in `/assets`, plus `nosniff` and a referrer policy
+
+There are no environment variables and no server functions. The rate files are fetched in the browser.
+
+1. Merge the working branch into `main` (production deploys from `main`).
+2. In Vercel, choose **Add New > Project** and import `Tabish955/CurrencyConverter`.
+3. Keep the root directory empty, framework preset **Vite**, and confirm install `npm ci`, build `npm run build`, output `dist`.
+4. Deploy. Every later push to `main` redeploys, and every other branch gets its own preview URL.
+
+Other static hosts work the same way, as long as they rewrite unknown paths to `index.html`.
 
 ## Naming
 
