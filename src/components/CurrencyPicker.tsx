@@ -26,6 +26,10 @@ type Props = {
   open: boolean
   title: string
   selected: string
+  /** Keep the list open after a pick, for adding several currencies at once. */
+  multiple?: boolean
+  /** Codes already added, marked in the list so the reader can see what is on the slip. */
+  chosen?: string[]
   onSelect: (code: string) => void
   onClose: () => void
 }
@@ -36,7 +40,15 @@ function matches(currency: Currency, query: string): boolean {
   return currency.code.toLowerCase().includes(needle) || currency.name.toLowerCase().includes(needle)
 }
 
-export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Props) {
+export function CurrencyPicker({
+  open,
+  title,
+  selected,
+  multiple = false,
+  chosen,
+  onSelect,
+  onClose,
+}: Props) {
   const { status, currencies, error, retry } = useCurrencies()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -123,7 +135,14 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
 
   const choose = (code: string) => {
     onSelect(code)
-    onClose()
+    if (!multiple) {
+      onClose()
+      return
+    }
+    // Adding several in a row: clear the search so the next pick starts fresh.
+    setQuery('')
+    setActiveCode(null)
+    searchRef.current?.focus()
   }
 
   return (
@@ -230,6 +249,9 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
                         <span className="picker-name">{currency.name}</span>
                         {UNIT_TAG[currency.kind] && <span className="picker-tag">{UNIT_TAG[currency.kind]}</span>}
                         {selected === currency.code && <span className="picker-selected">Selected</span>}
+                        {chosen?.includes(currency.code) && (
+                          <span className="picker-selected">On the slip</span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -239,6 +261,9 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
           </div>
 
           <p className="picker-foot">
+            {multiple && chosen
+              ? `${chosen.length} on the slip, six at most. `
+              : ''}
             {currencies
               ? `${currencies.length} codes today. Names and codes are listed as they are.`
               : 'Names and codes are listed as they are.'}

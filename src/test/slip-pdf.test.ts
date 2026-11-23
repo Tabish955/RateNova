@@ -6,10 +6,11 @@ const DOC: SlipDocument = {
   title: 'USD to PKR',
   subtitle: 'Reference rate for 23 November 2026',
   rows: [
-    { label: 'You convert', value: '100.00 USD' },
-    { label: 'You receive', value: '27,638.23 PKR' },
+    { label: 'You convert', value: '100.00 USD', code: 'usd' },
+    { label: 'You receive', value: '27,638.23 PKR', code: 'pkr' },
     { label: 'Rate', value: '1 USD = 276.382 PKR' },
   ],
+  pair: ['usd', 'pkr'] as [string, string],
   extras: [
     { code: 'EUR', name: 'Euro', rate: '0.909029', amount: '90.90' },
     { code: 'INR', name: 'Indian Rupee', rate: '92.8066', amount: '9,280.66' },
@@ -56,7 +57,7 @@ describe('slip PDF', () => {
     expect(text.slice(startxref, startxref + 4)).toBe('xref')
 
     const rows = text.slice(startxref).split('\n').filter((line) => /^\d{10} 00000 n $/.test(line))
-    expect(rows).toHaveLength(6)
+    expect(rows).toHaveLength(7)
     rows.forEach((row, index) => {
       const offset = Number(row.slice(0, 10))
       expect(text.slice(offset, offset + `${index + 1} 0 obj`.length)).toBe(`${index + 1} 0 obj`)
@@ -81,6 +82,57 @@ describe('slip PDF', () => {
     )
     expect(text).toContain('(USD to PKR \\(interbank\\))')
     expect(text).toContain('(Rs  1,000 - "today")')
+  })
+
+  it('embeds artwork as an image beside its row', () => {
+    const raster = {
+      width: 2,
+      height: 2,
+      rgb: new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]),
+    }
+    const text = asText(buildSlipPdf({ ...DOC, marks: { eur: raster } }))
+
+    expect(text).toContain('/Subtype /Image')
+    expect(text).toContain('/Width 2 /Height 2')
+    expect(text).toContain('/ColorSpace /DeviceRGB')
+    expect(text).toContain('/XObject <<')
+    expect(text).toContain(' cm /Im0 Do Q')
+    // The pixels themselves travel uncompressed, as PDF expects them to.
+    expect(text.includes(String.fromCharCode(255, 0, 0, 0, 255, 0))).toBe(true)
+  })
+
+  it('points every image name at an object that is actually an image', () => {
+    const raster = { width: 1, height: 1, rgb: new Uint8Array([4, 5, 6]) }
+    const text = asText(buildSlipPdf({ ...DOC, marks: { usd: raster, pkr: raster, eur: raster } }))
+
+    const names = [...text.matchAll(/\/(Im\d+) (\d+) 0 R/g)]
+    expect(names.length).toBeGreaterThan(0)
+    for (const [, , objectNumber] of names) {
+      const at = Number(objectNumber)
+      const dictStart = text.indexOf(`${at} 0 obj`)
+      expect(dictStart).toBeGreaterThan(0)
+      expect(text.slice(dictStart, dictStart + 120)).toContain('/Subtype /Image')
+    }
+  })
+
+  it('draws a monogram tile when a code has no artwork', () => {
+    const text = asText(buildSlipPdf({ ...DOC, marks: {} }))
+    expect(text).toContain(' re f Q')
+    expect(text).toContain('(US)')
+    expect(text).not.toContain('/Subtype /Image')
+  })
+
+  it('keeps the cross-reference table honest with images in the file', () => {
+    const usd = { width: 1, height: 1, rgb: new Uint8Array([9, 9, 9]) }
+    const pkr = { width: 1, height: 1, rgb: new Uint8Array([7, 7, 7]) }
+    const text = asText(buildSlipPdf({ ...DOC, marks: { usd, pkr } }))
+    const startxref = Number(/startxref\n(\d+)\n/.exec(text)?.[1])
+    const rows = text.slice(startxref).split('\n').filter((line) => /^\d{10} 00000 n $/.test(line))
+    expect(rows).toHaveLength(9)
+    rows.forEach((row, index) => {
+      const offset = Number(row.slice(0, 10))
+      expect(text.slice(offset, offset + `${index + 1} 0 obj`.length)).toBe(`${index + 1} 0 obj`)
+    })
   })
 
   it('wraps a note on word boundaries', () => {

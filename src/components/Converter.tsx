@@ -22,6 +22,7 @@ import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
 import { ChevronDown, CopyIcon, DownloadIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
 import { buildSlipPdf, downloadPdf, type SlipDocument } from '../lib/slip-pdf'
+import { rasteriseMarks } from '../lib/slip-marks'
 import { LogoMark } from './Logo'
 import { useReturnRate } from '../hooks/useReturnRate'
 
@@ -78,6 +79,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
   const [source, setSource] = useState<'from' | 'to'>('from')
   const [picker, setPicker] = useState<'from' | 'to' | 'slip' | null>(null)
   const [slipCodes, setSlipCodes] = useState<string[]>([])
+  const [slipOpen, setSlipOpen] = useState(false)
+  const [slipIntent, setSlipIntent] = useState<'print' | 'pdf'>('print')
+  const [exporting, setExporting] = useState(false)
+  const slipDialogRef = useRef<HTMLDialogElement>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [fromUnit, setFromUnit] = useState<MetalUnit>('ozt')
   const [toUnit, setToUnit] = useState<MetalUnit>('ozt')
@@ -235,9 +240,18 @@ export function Converter({ initial, currencies, onChange }: Props) {
     eyebrow: 'Reference conversion',
     title: `${from} to ${to}`,
     subtitle: rates.snapshot?.date ? `Reference rate for ${formatDateLong(rates.snapshot.date)}` : 'Reference rate',
+    pair: [from, to],
     rows: [
-      { label: 'You convert', value: `${fromDisplay || '0'} ${unitLabel(from, fromUnit, fromIsMetal)}` },
-      { label: 'You receive', value: `${toDisplay || '0'} ${unitLabel(to, toUnit, toIsMetal)}` },
+      {
+        label: 'You convert',
+        value: `${fromDisplay || '0'} ${unitLabel(from, fromUnit, fromIsMetal)}`,
+        code: from,
+      },
+      {
+        label: 'You receive',
+        value: `${toDisplay || '0'} ${unitLabel(to, toUnit, toIsMetal)}`,
+        code: to,
+      },
       {
         label: 'Rate',
         value: `1 ${unitLabel(from, fromUnit, fromIsMetal)} = ${rateLabel?.forward ?? '0'} ${unitLabel(to, toUnit, toIsMetal)}`,
@@ -250,10 +264,32 @@ export function Converter({ initial, currencies, onChange }: Props) {
     footer: `Prepared ${formatDateTimeLocal(Date.now())} with ${BRAND.wordmark}`,
   })
 
-  const handleExportPdf = () => {
+  /** Opens the slip, where the currencies on it are chosen before either action. */
+  const openSlip = (intent: 'print' | 'pdf') => {
     if (!rateLabel) return
-    const stamp = (rates.snapshot?.date ?? new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '')
-    downloadPdf(buildSlipPdf(slipDocument()), `${BRAND.wordmark}-${from}-${to}-${stamp}.pdf`)
+    setSlipIntent(intent)
+    setSlipOpen(true)
+  }
+
+  const handleExportPdf = async () => {
+    if (!rateLabel || exporting) return
+    setExporting(true)
+    try {
+      const doc = slipDocument()
+      // The artwork is drawn here, in the browser; a slip still exports if it fails.
+      doc.marks = await rasteriseMarks([from, to, ...slipExtras.map((extra) => extra.code)])
+      const stamp = (rates.snapshot?.date ?? new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '')
+      downloadPdf(buildSlipPdf(doc), `${BRAND.wordmark}-${from}-${to}-${stamp}.pdf`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handlePrintSlip = () => {
+    const dialog = slipDialogRef.current
+    if (dialog?.open && typeof dialog.close === 'function') dialog.close()
+    setSlipOpen(false)
+    window.print()
   }
 
   const handleCopy = async () => {
@@ -262,6 +298,25 @@ export function Converter({ initial, currencies, onChange }: Props) {
     const ok = await copyText(`${formatAmount(value, to)} ${to}`)
     setCopyState(ok ? 'copied' : 'failed')
   }
+
+  // The slip is a dialog, so both slip actions open the same surface and the
+  // reader picks the currencies before either prints or exports.
+  useEffect(() => {
+    const dialog = slipDialogRef.current
+    if (!dialog) return
+    if (slipOpen) {
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal()
+      } else {
+        dialog.setAttribute('open', '')
+      }
+      return
+    }
+    if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close()
+      else dialog.removeAttribute('open')
+    }
+  }, [slipOpen])
 
   const loading = rates.status === 'loading'
   const failed = rates.status === 'error'
@@ -488,11 +543,11 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <RefreshIcon className={loading ? 'spin' : undefined} />
             <span>{loading ? 'Refreshing' : 'Refresh'}</span>
           </button>
-          <button type="button" className="btn-quiet btn-compact" onClick={() => window.print()} disabled={!rateLabel}>
+          <button type="button" className="btn-quiet btn-compact" onClick={() => openSlip('print')} disabled={!rateLabel}>
             <PrinterIcon />
             <span>Print slip</span>
           </button>
-          <button type="button" className="btn-quiet btn-compact" onClick={handleExportPdf} disabled={!rateLabel}>
+          <button type="button" className="btn-quiet btn-compact" onClick={() => openSlip('pdf')} disabled={!rateLabel}>
             <DownloadIcon />
             <span>Export PDF</span>
           </button>
@@ -510,32 +565,6 @@ export function Converter({ initial, currencies, onChange }: Props) {
         and fees are not part of this number.
       </p>
 
-      <div className="slip-row">
-        <span className="slip-row-label">Also on the slip</span>
-        <div className="slip-chips">
-          {slipExtras.map((extra) => (
-            <button
-              key={extra.code}
-              type="button"
-              className="slip-chip"
-              onClick={() => setSlipCodes((current) => current.filter((code) => code !== extra.code))}
-              aria-label={`Remove ${extra.code} from the slip`}
-              title={`${extra.name}: ${extra.amount} ${extra.code}`}
-            >
-              <span>{extra.code}</span>
-              <span className="slip-chip-x" aria-hidden="true">
-                ×
-              </span>
-            </button>
-          ))}
-          {slipCodes.length < SLIP_LIMIT && (
-            <button type="button" className="slip-add" onClick={() => setPicker('slip')}>
-              + Add a currency
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="print-slip" aria-hidden="true">
         <div className="slip-head">
           <LogoMark size={26} />
@@ -547,13 +576,17 @@ export function Converter({ initial, currencies, onChange }: Props) {
         </div>
         <dl className="slip-lines">
           <div>
-            <dt>You convert</dt>
+            <dt>
+              <CurrencyMark code={from} size="sm" /> You convert
+            </dt>
             <dd>
               {fromDisplay || '0'} {unitLabel(from, fromUnit, fromIsMetal)}
             </dd>
           </div>
           <div>
-            <dt>You receive</dt>
+            <dt>
+              <CurrencyMark code={to} size="sm" /> You receive
+            </dt>
             <dd>
               {toDisplay || '0'} {unitLabel(to, toUnit, toIsMetal)}
             </dd>
@@ -572,7 +605,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
           {slipExtras.map((extra) => (
             <div key={extra.code}>
               <dt>
-                {extra.code} · {extra.name}
+                <CurrencyMark code={extra.code} size="sm" /> {extra.code} · {extra.name}
               </dt>
               <dd>
                 1 {unitLabel(from, fromUnit, fromIsMetal)} = {extra.rate} {extra.code} · {extra.amount} {extra.code}
@@ -589,6 +622,123 @@ export function Converter({ initial, currencies, onChange }: Props) {
         </p>
       </div>
 
+      <dialog
+        ref={slipDialogRef}
+        className="slip-modal"
+        aria-label="Slip preview"
+        onClose={() => setSlipOpen(false)}
+        onCancel={() => setSlipOpen(false)}
+        onClick={(event) => {
+          if (event.target === slipDialogRef.current) setSlipOpen(false)
+        }}
+      >
+        {slipOpen && (
+          <div className="slip-panel">
+            <div className="slip-panel-head">
+              <div>
+                <p className="label">Reference conversion</p>
+                <h2 className="slip-panel-title">
+                  <CurrencyMark code={from} size="sm" />
+                  {from} to {to}
+                  <CurrencyMark code={to} size="sm" />
+                </h2>
+                <p className="slip-panel-sub">
+                  {rates.snapshot?.date
+                    ? `Reference rate for ${formatDateLong(rates.snapshot.date)}`
+                    : 'Reference rate'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-quiet btn-compact"
+                onClick={() => setSlipOpen(false)}
+                aria-label="Close the slip"
+              >
+                Close
+              </button>
+            </div>
+
+            <ul className="slip-preview">
+              <li>
+                <CurrencyMark code={from} size="sm" />
+                <span className="slip-preview-label">You convert</span>
+                <span className="slip-preview-value num">
+                  {fromDisplay || '0'} {unitLabel(from, fromUnit, fromIsMetal)}
+                </span>
+              </li>
+              <li>
+                <CurrencyMark code={to} size="sm" />
+                <span className="slip-preview-label">You receive</span>
+                <span className="slip-preview-value num">
+                  {toDisplay || '0'} {unitLabel(to, toUnit, toIsMetal)}
+                </span>
+              </li>
+              {slipExtras.map((extra) => (
+                <li key={extra.code} className="slip-preview-extra">
+                  <CurrencyMark code={extra.code} size="sm" />
+                  <span className="slip-preview-label">
+                    {extra.code}
+                    <span className="slip-preview-name">{extra.name}</span>
+                  </span>
+                  <span className="slip-preview-value num">
+                    {extra.amount} {extra.code}
+                    <span className="slip-preview-rate">
+                      1 {unitLabel(from, fromUnit, fromIsMetal)} = {extra.rate} {extra.code}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="slip-chip-x"
+                    onClick={() => setSlipCodes((current) => current.filter((code) => code !== extra.code))}
+                    aria-label={`Remove ${extra.code} from the slip`}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="slip-add-row">
+              <div>
+                <p className="label">Which currencies?</p>
+                <p className="slip-add-hint">
+                  Add up to six more currencies. Each gets its own row, rate and amount on the slip.
+                </p>
+              </div>
+              {slipCodes.length < SLIP_LIMIT ? (
+                <button type="button" className="slip-add" onClick={() => setPicker('slip')}>
+                  + Add a currency
+                </button>
+              ) : (
+                <span className="slip-add-hint">{SLIP_LIMIT} is the most a slip holds.</span>
+              )}
+            </div>
+
+            <div className="slip-panel-actions">
+              <button
+                type="button"
+                className="btn-quiet btn-compact"
+                onClick={handlePrintSlip}
+                autoFocus={slipIntent === 'print'}
+              >
+                <PrinterIcon />
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                className="btn-solid btn-compact"
+                onClick={handleExportPdf}
+                disabled={exporting}
+                autoFocus={slipIntent === 'pdf'}
+              >
+                <DownloadIcon />
+                <span>{exporting ? 'Writing the PDF' : 'Export PDF'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+
       <CurrencyPicker
         open={picker !== null}
         title={
@@ -599,6 +749,8 @@ export function Converter({ initial, currencies, onChange }: Props) {
               : 'Add a currency to the slip'
         }
         selected={picker === 'from' ? from : picker === 'to' ? to : ''}
+        multiple={picker === 'slip'}
+        chosen={picker === 'slip' ? slipCodes : undefined}
         onSelect={handlePick}
         onClose={() => setPicker(null)}
       />

@@ -1,20 +1,9 @@
 import { useState } from 'react'
-import { flagCountry, hasCoinMark, monogramFor, unitKind } from '../lib/units'
+import { markAssetPath, monogramFor, unitKind } from '../lib/marks'
 
 export type MarkSize = 'sm' | 'md' | 'lg'
 
 const BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
-
-function assetFor(code: string): { src: string; shape: 'flag' | 'art' } | null {
-  const key = code.toLowerCase()
-  const country = flagCountry(key)
-  if (country) return { src: `${BASE}/flags/${country}.svg`, shape: 'flag' }
-  const kind = unitKind(key)
-  if (kind === 'metal') return { src: `${BASE}/marks/metal/${key}.svg`, shape: 'art' }
-  if (kind === 'unit') return { src: `${BASE}/marks/unit.svg`, shape: 'art' }
-  if (hasCoinMark(key)) return { src: `${BASE}/marks/coins/${key}.svg`, shape: 'art' }
-  return null
-}
 
 type Props = {
   code: string
@@ -34,7 +23,7 @@ export function CurrencyMark({ code, size = 'md', className }: Props) {
   const [broken, setBroken] = useState(false)
   const key = code.toLowerCase()
   const kind = unitKind(key)
-  const asset = assetFor(key)
+  const asset = markAssetPath(key, BASE)
   const classes = ['mark', `mark--${size}`, `mark--${kind}`, className].filter(Boolean).join(' ')
 
   if (!asset || broken) {
