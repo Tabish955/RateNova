@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { BRAND } from '../lib/brand'
 import { Logo } from './Logo'
 
 export function Footer() {
@@ -23,13 +22,11 @@ export function Footer() {
         </nav>
 
         <div className="footer-source">
-          <p className="label">Rates from</p>
-          <a href={BRAND.source.url} target="_blank" rel="noreferrer">
-            {BRAND.source.label}
-          </a>
+          <p className="label">The data</p>
+          <Link to="/method">One reference file a day</Link>
           <p className="footer-small">
-            The published file is cached in this browser for a few hours. Your pair and pinned codes are stored on this
-            device. No account, no analytics.
+            The file is cached in this browser for a few hours. Your pair and pinned codes are stored on this device.
+            No account, no analytics.
           </p>
         </div>
       </div>

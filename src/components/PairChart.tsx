@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useId, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useHistory } from '../hooks/data'
 import { formatDateShort, formatPercent, formatRate } from '../lib/format'
 import { RANGES, type RangeKey } from '../lib/store'
@@ -11,8 +11,38 @@ type Props = {
 }
 
 const RANGE_KEYS = Object.keys(RANGES) as RangeKey[]
+const RANGE_HINT: Partial<Record<RangeKey, string>> = {
+  '7D': 'Last 7 published days',
+  '30D': 'Last 30 published days',
+}
+
+/**
+ * Catmull-Rom through the points, converted to cubic beziers. It reads as a
+ * shape without inventing extremes: the tension is below the overshoot threshold,
+ * so the curve never rises above the printed high or below the printed low.
+ */
+function smoothPath(coords: { x: number; y: number }[]): string {
+  if (coords.length < 2) return ''
+  const tension = 1 / 6
+  const parts = [`M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`]
+  for (let index = 0; index < coords.length - 1; index += 1) {
+    const p0 = coords[index - 1] ?? coords[index]
+    const p1 = coords[index]
+    const p2 = coords[index + 1]
+    const p3 = coords[index + 2] ?? p2
+    const c1x = p1.x + (p2.x - p0.x) * tension
+    const c1y = p1.y + (p2.y - p0.y) * tension
+    const c2x = p2.x - (p3.x - p1.x) * tension
+    const c2y = p2.y - (p3.y - p1.y) * tension
+    parts.push(
+      `C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+    )
+  }
+  return parts.join(' ')
+}
 
 export function PairChart({ from, to }: Props) {
+  const gradientId = `rate-fill-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const [range, setRange] = useState<RangeKey>('30D')
   const history = useHistory(from, to, range)
   const [hover, setHover] = useState<number | null>(null)
@@ -37,10 +67,18 @@ export function PairChart({ from, to }: Props) {
       y: 100 - ((point.rate - bottom) / span) * 100,
     }))
 
-    const line = coords
-      .map((coord, index) => `${index === 0 ? 'M' : 'L'} ${coord.x.toFixed(3)} ${coord.y.toFixed(3)}`)
-      .join(' ')
+    const line = smoothPath(coords)
     const area = `${line} L 100 100 L 0 100 Z`
+
+    const moves = points.slice(1).map((point, index) => {
+      const before = points[index].rate
+      return before === 0 ? 0 : ((point.rate - before) / before) * 100
+    })
+    const biggestMove = Math.max(...moves.map((move) => Math.abs(move)), 0.0001)
+
+    const daily = moves.length
+      ? moves.reduce((sum, move) => sum + Math.abs(move), 0) / moves.length
+      : 0
 
     return {
       first,
@@ -51,6 +89,10 @@ export function PairChart({ from, to }: Props) {
       coords,
       line,
       area,
+      moves,
+      biggestMove,
+      daily,
+      lastCoord: coords[coords.length - 1],
     }
   }, [points])
 
@@ -73,7 +115,7 @@ export function PairChart({ from, to }: Props) {
           model.first.rate,
         )} on ${formatDateShort(model.first.date)} to ${formatRate(model.last.rate)} on ${formatDateShort(
           model.last.date,
-        )}. The high was ${formatRate(model.high)} and the low was ${formatRate(model.low)}.`
+        )}. The high was ${formatRate(model.high)}, the low was ${formatRate(model.low)}, and the average daily move was ${model.daily.toFixed(2)}%.`
       : `History of ${from} to ${to} is not available yet.`
 
   return (
@@ -93,6 +135,7 @@ export function PairChart({ from, to }: Props) {
               type="button"
               className="range-tab"
               aria-pressed={range === key}
+              title={RANGE_HINT[key]}
               onClick={() => {
                 setRange(key)
                 setHover(null)
@@ -116,6 +159,9 @@ export function PairChart({ from, to }: Props) {
           </span>
           <span className="chart-stat">
             <span className="label">Low</span> {formatRate(model.low)}
+          </span>
+          <span className="chart-stat">
+            <span className="label">Daily move</span> {model.daily.toFixed(2)}%
           </span>
         </div>
       ) : null}
@@ -154,14 +200,28 @@ export function PairChart({ from, to }: Props) {
             aria-label={summary}
           >
             <svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.32" />
+                  <stop offset="70%" stopColor="var(--accent)" stopOpacity="0.06" />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
               <g className="chart-grid">
                 {[20, 40, 60, 80].map((y) => (
                   <line key={y} x1="0" y1={y} x2="100" y2={y} vectorEffect="non-scaling-stroke" />
                 ))}
               </g>
-              <path className="chart-area" d={model.area} />
+              <path className="chart-area" d={model.area} fill={`url(#${gradientId})`} />
+              <path className="chart-line-halo" d={model.line} vectorEffect="non-scaling-stroke" />
               <path className="chart-line" d={model.line} pathLength={1} vectorEffect="non-scaling-stroke" />
             </svg>
+
+            <span
+              className="chart-latest"
+              style={{ left: `${model.lastCoord.x}%`, top: `${model.lastCoord.y}%` }}
+              aria-hidden="true"
+            />
 
             {hoveredCoord && (
               <>
@@ -191,6 +251,22 @@ export function PairChart({ from, to }: Props) {
         <div className="chart-x" aria-hidden="true">
           <span>{formatDateShort(model.first.date)}</span>
           <span>{formatDateShort(model.last.date)}</span>
+        </div>
+      )}
+
+      {history.status === 'ready' && model && model.moves.length > 0 && (
+        <div className="chart-moves-wrap">
+          <span className="label chart-moves-label">Daily moves, {RANGES[range].label}</span>
+          <div className="chart-moves" aria-hidden="true">
+            {model.moves.map((move, index) => {
+              const height = Math.max(4, (Math.abs(move) / model.biggestMove) * 100)
+              return (
+                <span key={index} className={`chart-move chart-move-${move >= 0 ? 'up' : 'down'}`}>
+                  <span style={{ height: `${height}%` }} />
+                </span>
+              )
+            })}
+          </div>
         </div>
       )}
 

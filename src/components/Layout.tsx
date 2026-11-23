@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Masthead } from './Masthead'
 import { Ticker } from './Ticker'
 import { Footer } from './Footer'
+import { CommandPalette } from './CommandPalette'
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
@@ -12,6 +13,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      <CommandPalette />
     </div>
   )
 }

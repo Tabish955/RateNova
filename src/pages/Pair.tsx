@@ -28,7 +28,7 @@ export function PairPage() {
   const rates = useRates(from)
 
   const rawAmount = Number(params.get('amount'))
-  const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 100
+  const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 1
 
   const known = currenciesState.currencies
   const invalid =

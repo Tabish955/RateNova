@@ -54,7 +54,7 @@ describe('insight request', () => {
     expect(result?.text).toContain('USD to PKR')
   })
 
-  it('keeps an answer from the endpoint and caches it', async () => {
+  it('asks again on every request instead of replaying a stored answer', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -65,8 +65,7 @@ describe('insight request', () => {
     const first = await requestInsight({ from: 'USD', to: 'PKR', range: '30D', points: POINTS })
     expect(first).toEqual({ text: 'The pair firmed through the month.', source: 'ai' })
 
-    const second = await requestInsight({ from: 'USD', to: 'PKR', range: '30D', points: POINTS })
-    expect(second?.source).toBe('ai')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await requestInsight({ from: 'USD', to: 'PKR', range: '30D', points: POINTS })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

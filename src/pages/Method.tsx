@@ -2,12 +2,12 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { BRAND } from '../lib/brand'
 
 export function MethodPage() {
-  useDocumentTitle(`Method and sources · ${BRAND.name}`, 'How the rates are read, what they mean, and what this site does with your browser.')
+  useDocumentTitle(`Method and limits · ${BRAND.name}`, 'How the rates are read, what they mean, and what this site does with your browser.')
 
   return (
     <article className="prose">
       <section className="page-head">
-        <h1>Method and sources</h1>
+        <h1>Method and limits</h1>
         <p className="page-lede">
           A reference rate is only useful if you know where it came from and when. This page states both, plus the
           things the number cannot tell you.
@@ -18,12 +18,9 @@ export function MethodPage() {
         <h2>One file a day, read as it is</h2>
         <div>
           <p>
-            The rates come from{' '}
-            <a href={BRAND.source.url} target="_blank" rel="noreferrer">
-              {BRAND.source.label}
-            </a>
-            , an open project that publishes a JSON file for each base currency once a day. Its README states 200+
-            codes including cryptocurrencies and metals, updated daily. We read that file and nothing else.
+            The rates come from one public reference file per day, published by an independent open-source currency
+            data project. It covers several hundred codes, including digital assets and metals, and states its own
+            publication date. We read that file and nothing else.
           </p>
           <p>
             A conversion is one lookup: take the file published for the base currency, read the entry for the target,
@@ -31,7 +28,7 @@ export function MethodPage() {
             that date is what the converter prints.
           </p>
           <p>
-            The chart is assembled from the same project one file per day. Days that were never published are skipped,
+            The chart is assembled from the same file one day at a time. Days that were never published are skipped,
             and the caption says so when a long range samples every second or fourth day.
           </p>
         </div>
@@ -96,9 +93,9 @@ export function MethodPage() {
         <h2>Credit</h2>
         <div>
           <p>
-            Rates: <a href={BRAND.source.url} target="_blank" rel="noreferrer">{BRAND.source.label}</a>. The interface,
-            lookup code and charts are part of this repository. Names and codes belong to the published file, which is
-            distributed under its own licence.
+            Rates are published by an independent open-source currency data project and redistributed here unchanged
+            under its own licence. The interface, lookup code, charts and written readouts are part of this project.
+            Flag artwork, coin marks and typefaces are credited in the repository.
           </p>
         </div>
       </section>

@@ -13,9 +13,14 @@ Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart 
 
 ## What it does
 
+- **Amount steppers.** The converter opens at 1 unit. Hovering the amount field reveals up and down arrows that move the figure by a step that scales with it (1 by 1, 250 by 10, 27,000 by 100); ArrowUp and ArrowDown do the same from the keypad, Shift for ten steps.
+- **Command palette.** Press `⌘K` (or `/`) anywhere to search a code, a name, a pair or a page. Arrow keys move, Enter opens.
+- **Since your last visit.** Each pair remembers the rate this browser last saw it at, and the converter states how far it has moved since. A live ticker cannot tell you what changed while you were away.
+- **Print a slip.** One action prints a reference slip of the conversion: pair, amounts, rate, the publication date, and the caveat that a provider adds its own spread.
 - **Every code carries its mark.** 202 currencies show their country's flag, 123 digital assets show the coin logo, the four metals show a bullion mark, and units of account show a globe. Codes the API adds later fall back to a monogram tile instead of a broken image. All marks are local SVG files, so a row never waits on a third party.
-- **The readout.** Under the chart, the published window is described in two or three sentences: change, range, average daily move. The arithmetic version is computed from the daily files; if a model key is configured, the same facts are written as prose and labelled as such.
+- **AI insights.** Under the chart, the published window is described in two or three sentences: change, range, average daily move. The panel asks again on every load, every pair change and every range change, and has its own Regenerate control. The arithmetic version is computed from the daily files and is on screen from the first render; when a model key is configured, the same facts come back as prose and the tag says so.
 - **A rate sheet, not cards.** Sortable columns, CSV download, pinned comparisons, and a search that understands codes and names.
+- **A chart built for seven and thirty days.** 7D and 30D windows over a smoothed line with a gradient under it, dotted rules, a marker on the latest point, and a strip of daily moves so the quiet days are visible next to the loud ones.
 - **Honest states.** Loading, empty, stale and error each say what happened. A stored copy is labelled with the date it was stored.
 
 ## Run it
@@ -25,18 +30,20 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 37 tests: parsing, marks, converter, table, chart, readout, routing, theme
+npm test           # 41 tests: parsing, marks, converter, table, chart, insights, palette, routing, theme
 ```
 
 `npm run dev` has no serverless functions, so the readout uses the arithmetic version. That is the intended fallback, not a failure.
 
-## Where the rates come from
+## Where the rates come from (maintainer note)
 
 The site reads the daily JSON files published by [currency-api](https://github.com/fawazahmed0/exchange-api) (`@fawazahmed0/currency-api`), which the project documents as 200+ codes, updated daily. Every request falls back from jsDelivr to the project's pages.dev mirror, because the project's own documentation asks clients to do exactly that.
 
 The browser talks to the CDN directly. Rates never pass through a server of ours.
 
-## The readout endpoint
+The interface does not name the upstream project: the method page, footer and converter describe the file as one public daily reference file. This section is the maintainer record of what that file is.
+
+## The AI insights endpoint
 
 `api/insights.ts` is a Vercel function. It takes the pair and the daily points, validates them, computes the window statistics server-side, and then:
 
@@ -52,7 +59,7 @@ Optional environment variables:
 | `AI_GATEWAY_URL` | Point at a different chat-completions endpoint |
 | `AI_MODEL` | Override `google/gemini-2.5-flash` |
 
-The function never returns a failure to the page: if the model is missing, rate-limited or slow, the response carries the computed readout with `source: 'local'`. Answers are cached for six hours per pair, window and latest rate, and in the browser for the same period.
+The function never returns a failure to the page: if the model is missing, rate-limited or slow, the response carries the computed readout with `source: 'local'`. Answers are held server-side for ten minutes per pair, window and latest rate, and a request marked `fresh` (the Regenerate control) skips that cache. Nothing is cached in the browser, so a reload always asks again.
 
 ## Data flow
 
@@ -85,8 +92,9 @@ src/
   lib/format.ts       locale-aware amount parsing, rate and date formatting
   lib/currencies.ts   currency list, popularity order
   hooks/data.ts       useCurrencies, useRates, useHistory
-  components/         Masthead, Logo, Ticker, Converter, CurrencyPicker, CurrencyMark,
-                      PairChart, InsightPanel, RateTable, CompareList
+  hooks/useReturnRate.ts  last-seen rate per pair, for the since-your-last-visit delta
+  components/         Masthead, Logo, CommandPalette, Ticker, Converter, CurrencyPicker,
+                      CurrencyMark, PairChart, InsightPanel, RateTable, CompareList
   pages/              Home, Rates, Pair, Method, NotFound
   styles.css          tokens, base, components, breakpoints
 ```

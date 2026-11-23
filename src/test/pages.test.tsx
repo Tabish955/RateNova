@@ -19,7 +19,8 @@ describe('Pages', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { level: 1, name: /Know the rate before you move the money/i })).toBeInTheDocument()
-    expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('276.38')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('1.00')).toBeInTheDocument()
     expect(document.title).toContain('ratenova')
   })
 
@@ -33,16 +34,17 @@ describe('Pages', () => {
     expect(await screen.findByRole('link', { name: /PKR/ })).toBeInTheDocument()
 
     await user.click(within(nav).getByRole('link', { name: 'Method' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Method and sources' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Method and limits' })).toBeInTheDocument()
   })
 
   it('writes a readout under the chart from the published window', async () => {
     renderAt('/')
 
-    const readout = await screen.findByRole('heading', { name: 'The readout' })
+    const readout = await screen.findByRole('heading', { name: 'AI insights' })
     expect(readout).toBeInTheDocument()
     expect(await screen.findByText(/This reads the published file/)).toBeInTheDocument()
-    expect(screen.getByText('From the rate file')).toBeInTheDocument()
+    expect(screen.getByText('Computed from the file')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Regenerate the AI insight/i })).toBeInTheDocument()
   })
 
   it('switches theme in both directions', async () => {
@@ -58,6 +60,20 @@ describe('Pages', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
+  it('opens the command palette and jumps to a code', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.keyboard('{Meta>}k{/Meta}')
+    const field = await screen.findByRole('textbox', { name: 'Search codes and pages' })
+    await user.type(field, 'gbp')
+
+    const option = await screen.findByRole('option', { name: /GBP/ })
+    await user.click(option)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'GBP to PKR' })).toBeInTheDocument()
+  })
+
   it('renders a pair page with the rate and a table of amounts', async () => {
     renderAt('/convert/usd-to-pkr')
 
@@ -68,7 +84,7 @@ describe('Pages', () => {
     expect(within(row).getByText(/276\.38 PKR/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /See PKR to USD/i })).toHaveAttribute(
       'href',
-      '/convert/pkr-to-usd?amount=100',
+      '/convert/pkr-to-usd?amount=1',
     )
   })
 

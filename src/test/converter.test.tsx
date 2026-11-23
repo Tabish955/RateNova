@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Converter } from '../components/Converter'
 import { buildCurrencyList } from '../lib/currencies'
 import { CURRENCIES, mockApi } from './fixtures'
@@ -22,8 +22,63 @@ describe('Converter', () => {
     renderConverter()
 
     expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
-    expect(screen.getByText('1 USD = 276.382 PKR')).toBeInTheDocument()
+    expect(screen.getAllByText('1 USD = 276.382 PKR').length).toBeGreaterThan(0)
     expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
+  })
+
+  it('nudges the amount with the steppers and the arrow keys', async () => {
+    const user = userEvent.setup()
+    render(
+      <Converter initial={{ from: 'USD', to: 'PKR', amount: 1 }} currencies={currencies} />,
+    )
+
+    const from = await screen.findByLabelText('You convert')
+    expect(from).toHaveValue('1.00')
+
+    await user.click(screen.getByRole('button', { name: 'Increase the USD amount' }))
+    expect(from).toHaveValue('2.00')
+
+    await user.click(screen.getByRole('button', { name: 'Decrease the USD amount' }))
+    expect(from).toHaveValue('1.00')
+
+    from.focus()
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(from).toHaveValue('3.00')
+
+    // The step scales with the figure: 250 moves by tens, and Shift by hundreds.
+    await user.clear(from)
+    await user.type(from, '250')
+    await user.keyboard('{ArrowUp}')
+    expect(from).toHaveValue('260.00')
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    expect(from).toHaveValue('360.00')
+  })
+
+  it('reports how far the pair moved since this browser last saw it', async () => {
+    localStorage.setItem(
+      'rn.seen.USD-PKR',
+      JSON.stringify({ value: { rate: 250, date: '2026-11-01' }, savedAt: Date.now() - 86400000 }),
+    )
+    renderConverter()
+
+    expect(await screen.findByText(/\+10\.55% since your last visit/)).toBeInTheDocument()
+    localStorage.clear()
+  })
+
+  it('offers a printable slip of the conversion', async () => {
+    const user = userEvent.setup()
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    renderConverter()
+
+    await screen.findByDisplayValue('27,638.23')
+    const slip = document.querySelector('.print-slip')
+    expect(slip).not.toBeNull()
+    expect(slip).toHaveTextContent('Reference conversion')
+
+    await user.click(screen.getByRole('button', { name: /Print slip/i }))
+    expect(print).toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 
   it('recalculates when the amount changes', async () => {
