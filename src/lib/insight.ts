@@ -17,6 +17,8 @@ type Request = {
   points: SeriesPoint[]
   /** Ask the endpoint to skip its own cache, used by the regenerate control. */
   fresh?: boolean
+  /** Rotates the shape of the readout; a new one is sent on every regenerate. */
+  variant?: number
 }
 
 const TIMEOUT = 20000
@@ -32,7 +34,10 @@ export async function requestInsight(input: Request): Promise<Insight | null> {
   if (!stats) return null
 
   const local = (reason?: string): Insight => ({
-    text: localInsight(stats, input.from, input.to, formatRate),
+    text: localInsight(stats, input.from, input.to, formatRate, {
+      variant: input.variant ?? 0,
+      points: input.points,
+    }),
     source: 'local',
     reason,
   })
@@ -50,6 +55,7 @@ export async function requestInsight(input: Request): Promise<Insight | null> {
         range: input.range,
         points: input.points,
         fresh: input.fresh === true,
+        variant: input.variant ?? 0,
       }),
       signal: controller.signal,
     })

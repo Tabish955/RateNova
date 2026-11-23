@@ -1,5 +1,5 @@
 import { insightStats, localInsight, type InsightStats, type SeriesPoint } from '../src/lib/insight-core'
-import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem } from '../src/lib/insight-prompt'
+import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, sameOpening } from '../src/lib/insight-prompt'
 import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/insight-guard'
 
 /**
@@ -44,12 +44,16 @@ type Payload = {
   range: string
   points: SeriesPoint[]
   fresh: boolean
+  /** Rotates the shape of the readout. Regenerate sends a new one. */
+  variant: number
 }
 
 type Attempt = { ok: true; text: string } | { ok: false; reason: string }
 
 const CODE = /^[a-z0-9]{2,12}$/i
 const cache = new Map<string, { text: string; at: number }>()
+/** The last readout written for a pair and window, so a repeat can be caught. */
+const recent = new Map<string, string>()
 
 const FORMATTER = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
 
@@ -72,6 +76,7 @@ function parseBody(raw: unknown): Payload | null {
   const target = typeof candidate.target === 'string' ? candidate.target.trim() : ''
   const range = typeof candidate.range === 'string' ? candidate.range.slice(0, 24) : ''
   const fresh = candidate.fresh === true
+  const rawVariant = typeof candidate.variant === 'number' ? candidate.variant : Number(candidate.variant)
   const points = Array.isArray(candidate.points) ? candidate.points : null
 
   if (!CODE.test(base) || !CODE.test(target) || !points) return null
@@ -87,7 +92,9 @@ function parseBody(raw: unknown): Payload | null {
     clean.push({ date, rate })
   }
 
-  return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean, fresh }
+  const variant = Number.isFinite(rawVariant) ? Math.abs(Math.trunc(rawVariant)) % 1000 : 0
+
+  return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean, fresh, variant }
 }
 
 function remember(key: string, text: string): void {
@@ -116,9 +123,13 @@ async function askGroq(system: string, user: string): Promise<Attempt> {
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-        temperature: 0.35,
-        top_p: 0.9,
-        max_tokens: 260,
+        // Higher than a facts-only brief would need: the shape has to move, not
+        // just the numbers. The checks below the call are what make this safe.
+        temperature: 0.85,
+        top_p: 0.95,
+        presence_penalty: 0.4,
+        frequency_penalty: 0.3,
+        max_tokens: 300,
         stream: false,
       }),
       signal: controller.signal,
@@ -146,7 +157,27 @@ async function askGroq(system: string, user: string): Promise<Attempt> {
 }
 
 function cacheKey(payload: Payload, stats: InsightStats): string {
-  return [payload.base, payload.target, payload.range, stats.last.date, stats.last.rate.toFixed(6), MODEL].join('|')
+  return [
+    payload.base,
+    payload.target,
+    payload.range,
+    stats.last.date,
+    stats.last.rate.toFixed(6),
+    MODEL,
+    payload.variant,
+  ].join('|')
+}
+
+function windowKey(payload: Payload, stats: InsightStats): string {
+  return [payload.base, payload.target, payload.range, stats.last.date, stats.last.rate.toFixed(6)].join('|')
+}
+
+function noteAnswer(key: string, text: string): void {
+  if (recent.size >= CACHE_LIMIT) {
+    const oldest = recent.keys().next().value
+    if (oldest) recent.delete(oldest)
+  }
+  recent.set(key, text)
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -186,7 +217,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return
   }
 
-  const local = localInsight(stats, payload.base, payload.target, formatForNote)
+  const local = localInsight(stats, payload.base, payload.target, formatForNote, {
+    variant: payload.variant,
+    points: payload.points,
+  })
   const context = { base: payload.base, target: payload.target }
 
   if (!KEY) {
@@ -208,18 +242,36 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return
   }
 
-  const problem = insightProblem(first.text, context)
+  const window = windowKey(payload, stats)
+  const previous = recent.get(window)
+  const judge = (text: string): string | null => {
+    const problem = insightProblem(text, context)
+    if (problem) return problem
+    // Same opening as the last one shown for this pair: the reader would think
+    // Regenerate did nothing, so treat it as a failure and ask again.
+    if (previous && sameOpening(text, previous)) {
+      return 'it began with the same words as the previous readout'
+    }
+    return null
+  }
+
+  const problem = judge(first.text)
   if (!problem) {
     remember(key, first.text)
-    res.status(200).json({ text: first.text, source: 'ai' })
+    noteAnswer(window, first.text)
+    res.status(200).json({ text: first.text, source: 'ai', variant: payload.variant })
     return
   }
 
-  const retry = buildRetryPrompt(payload.base, payload.target, problem)
+  const retry = buildRetryPrompt(payload.base, payload.target, problem, {
+    previous: first.text,
+    shape: `${payload.variant % 2 === 0 ? 'One or two sentences' : 'Two or three short sentences'}, 30 to 60 words.`,
+  })
   const second = await askGroq(retry.system, `${brief.user}\n\n${retry.user}`)
-  if (second.ok && !insightProblem(second.text, context)) {
+  if (second.ok && !judge(second.text)) {
     remember(key, second.text)
-    res.status(200).json({ text: second.text, source: 'ai' })
+    noteAnswer(window, second.text)
+    res.status(200).json({ text: second.text, source: 'ai', variant: payload.variant })
     return
   }
 

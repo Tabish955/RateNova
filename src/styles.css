@@ -468,7 +468,8 @@ a:active {
   gap: 8px;
 }
 
-.readout-refresh {
+.readout-refresh,
+.readout-copy {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -483,18 +484,27 @@ a:active {
   text-transform: uppercase;
 }
 
-.readout-refresh:hover:not(:disabled) {
+.readout-refresh:hover:not(:disabled),
+.readout-copy:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.readout-refresh:disabled {
+.readout-refresh:disabled,
+.readout-copy:disabled {
   opacity: 0.6;
 }
 
-.readout-refresh svg {
+.readout-refresh svg,
+.readout-copy svg {
   width: 12px;
   height: 12px;
+}
+
+.readout-note {
+  margin: -4px 0 10px;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
 }
 
 .readout-tag {

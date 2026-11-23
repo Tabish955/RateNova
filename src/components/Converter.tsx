@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRates } from '../hooks/data'
+import { copyText } from '../lib/clipboard'
 import { nameFor, type Currency } from '../lib/currencies'
 import {
   formatAmount,
@@ -22,6 +23,7 @@ import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
 import { ChevronDown, CopyIcon, DownloadIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
 import { buildSlipPdf, downloadPdf, type SlipDocument } from '../lib/slip-pdf'
+import { resultText } from '../lib/share-text'
 import { rasteriseMarks } from '../lib/slip-marks'
 import { LogoMark } from './Logo'
 import { useReturnRate } from '../hooks/useReturnRate'
@@ -35,31 +37,6 @@ type Props = {
   initial: ConversionValue
   currencies: Currency[] | null
   onChange?: (value: ConversionValue) => void
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    // Fall through to the selection method below.
-  }
-  try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.top = '-1000px'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(area)
-    return ok
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -361,9 +338,18 @@ export function Converter({ initial, currencies, onChange }: Props) {
   }
 
   const handleCopy = async () => {
-    if (amountInFrom == null) return
-    const value = source === 'to' && toValue != null ? toValue : amountInFrom * (rate ?? 1)
-    const ok = await copyText(`${formatAmount(value, to)} ${to}`)
+    // The copied message keeps its context: pair, both amounts, the rate and the
+    // date the rate belongs to, so a pasted figure still says what it is.
+    const ok = await copyText(
+      resultText({
+        from,
+        to,
+        fromAmount: fromDisplay || '0',
+        toAmount: toDisplay || '0',
+        rate: rateLabel ? `1 ${unitLabel(from, fromUnit, fromIsMetal)} = ${rateLabel.forward} ${unitLabel(to, toUnit, toIsMetal)}` : undefined,
+        date: rates.snapshot?.date ? formatDateLong(rates.snapshot.date) : undefined,
+      }),
+    )
     setCopyState(ok ? 'copied' : 'failed')
   }
 
