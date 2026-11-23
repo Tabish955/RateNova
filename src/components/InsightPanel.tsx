@@ -67,7 +67,7 @@ export function InsightPanel({ from, to, range, points }: Props) {
         </h3>
         <div className="readout-tools">
           <span className={`readout-tag readout-tag-${source}`}>
-            {source === 'ai' ? 'Written for this pair' : 'Computed from the file'}
+            {source === 'ai' ? 'Written for this pair' : 'Computed from the window'}
           </span>
           <button
             type="button"

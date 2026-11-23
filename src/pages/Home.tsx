@@ -6,7 +6,7 @@ import { CompareList } from '../components/CompareList'
 import { RateTable } from '../components/RateTable'
 import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { BRAND } from '../lib/brand'
+import { BRAND, pageTitle } from '../lib/brand'
 import { readPrefs, writePrefs, type Prefs } from '../lib/store'
 
 function initialConversion(params: URLSearchParams, prefs: Prefs): ConversionValue {
@@ -23,10 +23,7 @@ export function HomePage() {
   const [prefs, setPrefs] = useState<Prefs>(() => readPrefs())
   const [conversion, setConversion] = useState<ConversionValue>(() => initialConversion(params, readPrefs()))
 
-  useDocumentTitle(
-    `${BRAND.name}: reference currency converter`,
-    BRAND.description,
-  )
+  useDocumentTitle(pageTitle('Currency Converter'), BRAND.description)
 
   const rates = useRates(conversion.from)
   const saveTimer = useRef<number | null>(null)
@@ -81,13 +78,13 @@ export function HomePage() {
         <div className="hero-copy">
           <h1 id="hero-title">Know the rate before you move the money.</h1>
           <p className="hero-lede">
-            Every figure here is a reference rate published once a day, dated and sourced, converted in your browser.
+            Every figure here is a daily reference rate: dated, and converted in your browser.
             No account, no markup, no number pretending to be live.
           </p>
           <ul className="hero-list">
             <li>
               <span className="hero-list-title">Dated, not dressed up</span>
-              <span>Each result carries the publication date of the file behind it.</span>
+              <span>Each result carries the day the rate belongs to.</span>
             </li>
             <li>
               <span className="hero-list-title">Either field edits</span>
@@ -128,7 +125,7 @@ export function HomePage() {
           <div>
             <h2 id="home-sheet-title">The rate sheet</h2>
             <p className="section-note">
-              Everything published for one {conversion.from}
+              Everything listed for one {conversion.from}
               {previewRows > 0 ? `, ${previewRows} codes today` : ''}.
             </p>
           </div>
@@ -152,10 +149,10 @@ export function HomePage() {
 
       <section className="section method-strip" aria-labelledby="home-method-title">
         <div className="method-strip-copy">
-          <h2 id="home-method-title">How these numbers are read</h2>
+          <h2 id="home-method-title">What these numbers are</h2>
           <p>
-            One reference file a day, read as it is. This site looks up a single pair at a time, adds nothing, blends
-            no providers, and prints the date the file carries.
+            One reference rate a day, printed with its date. A single pair is quoted at a time: nothing is
+            blended, interpolated or smoothed into a nicer shape.
           </p>
           <Link to="/method" className="text-link">
             Read the method and its limits
@@ -164,11 +161,11 @@ export function HomePage() {
         <dl className="method-facts">
           <div>
             <dt>Reading</dt>
-            <dd>One lookup per conversion. No blending of providers, no interpolation, no smoothing.</dd>
+            <dd>One multiplication per conversion. No spread, no interpolation, no smoothing.</dd>
           </div>
           <div>
             <dt>Cadence</dt>
-            <dd>One published file per day. The file states its own date, and that date is shown next to every result.</dd>
+            <dd>One rate per day. The date it belongs to is shown next to every result.</dd>
           </div>
           <div>
             <dt>What it is not</dt>

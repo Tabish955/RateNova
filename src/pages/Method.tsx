@@ -1,35 +1,49 @@
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { BRAND } from '../lib/brand'
+import { pageTitle } from '../lib/brand'
 
 export function MethodPage() {
-  useDocumentTitle(`Method and limits · ${BRAND.name}`, 'How the rates are read, what they mean, and what this site does with your browser.')
+  useDocumentTitle(pageTitle('Method and Limits'), 'How the rates are read, what they mean, and what this site does with your browser.')
 
   return (
     <article className="prose">
       <section className="page-head">
         <h1>Method and limits</h1>
         <p className="page-lede">
-          A reference rate is only useful if you know where it came from and when. This page states both, plus the
-          things the number cannot tell you.
+          A reference rate is only useful if you know what it is, when it is from, and what it cannot tell you. This
+          page states all three.
         </p>
       </section>
 
       <section className="section prose-grid">
-        <h2>One file a day, read as it is</h2>
+        <h2>One rate a day, stated with its date</h2>
         <div>
           <p>
-            The rates come from one public reference file per day, published by an independent open-source currency
-            data project. It covers several hundred codes, including digital assets and metals, and states its own
-            publication date. We read that file and nothing else.
+            Every figure on the site is a daily reference rate: one number per pair, stamped with the day it belongs
+            to. Nothing here is a live quote, and nothing is modelled or smoothed into shape.
           </p>
           <p>
-            A conversion is one lookup: take the file published for the base currency, read the entry for the target,
-            multiply. No blending of providers, no interpolation, no smoothing. When the file says 23 November 2026,
-            that date is what the converter prints.
+            A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no
+            spread is added, no fee is added, and nothing is rounded beyond the digits you can see.
           </p>
           <p>
-            The chart is assembled from the same file one day at a time. Days that were never published are skipped,
-            and the caption says so when a long range samples every second or fourth day.
+            The chart is the same idea over time, one point per day. Days without a figure are skipped, and the
+            caption says so when a long range samples every second or fourth day.
+          </p>
+        </div>
+      </section>
+
+      <section className="section prose-grid">
+        <h2>Metals are priced by weight</h2>
+        <div>
+          <p>
+            Gold, silver, platinum and palladium are quoted per troy ounce, which is 31.103 grams. Most people do not
+            buy an ounce, so the converter lets either side of a metal pair be counted in grams, kilograms, tola,
+            masha or ratti. One tola is 11.6638 grams, one masha is a twelfth of a tola, and one ratti is a
+            ninety-sixth.
+          </p>
+          <p>
+            Changing the unit changes the amount, never the rate: the converter still shows the per-ounce quote
+            underneath, so the two can be checked against each other.
           </p>
         </div>
       </section>
@@ -38,8 +52,8 @@ export function MethodPage() {
         <h2>What the number is, and is not</h2>
         <div>
           <p>
-            It is a reference rate for the day. Treat it as a neutral baseline for budgeting, invoicing, or checking
-            an offer. A provider's own mid-market quote should land close to it, and a wide gap between the two is
+            It is a reference rate for the day. Treat it as a neutral baseline for budgeting, invoicing, or checking an
+            offer. A provider's own mid-market quote should land close to it, and a wide gap between the two is
             usually the spread you are being charged.
           </p>
           <p>
@@ -58,18 +72,18 @@ export function MethodPage() {
         <h2>What is stored in your browser</h2>
         <div>
           <p>
-            The site is static: the files are served as they are, there is no application server of ours in the
-            middle of a rate request, and there is no analytics script on the page.
+            The site is static: pages and assets are served as files. There is no account, no analytics script, and no
+            tracking parameter on any request.
           </p>
           <ul className="prose-list">
-            <li>Your pair, your pinned codes, and the light or dark choice, so they survive a reload.</li>
-            <li>Recently published rate files, so a repeat visit does not re-download the same day's data.</li>
-            <li>Short chart series, so switching ranges is instant.</li>
+            <li>Your pair, your pinned codes, the light or dark choice, and the weight unit for each metal side.</li>
+            <li>The last rate you looked at, so the converter can tell you how far a pair has moved since.</li>
+            <li>Recent daily rates and short chart series, so flipping between pairs or ranges feels instant.</li>
           </ul>
           <p>
-            All of it lives in local storage and can be cleared by clearing site data. The rate files are fetched
-            directly from a public CDN, so that CDN sees your IP address and user agent like any other web request. We
-            do not add tracking parameters to the request.
+            All of it lives in local storage and can be cleared by clearing site data. Opening the site always asks
+            for the day's rate again; the stored copy is only used when a request fails. Like any website, the
+            requests behind a refresh carry your IP address and user agent.
           </p>
         </div>
       </section>
@@ -78,24 +92,23 @@ export function MethodPage() {
         <h2>When a number looks wrong</h2>
         <div>
           <p>
-            Check the date first. A file published yesterday will look stale next to a live terminal. Then check the
-            code: some assets use short symbols that look like currency codes, and a metal is priced per ounce, not per
-            unit of currency.
+            Check the date first. Yesterday's rate will look stale next to a live terminal. Then check the code: some
+            assets use short symbols that look like currency codes, and a metal is per troy ounce unless you pick
+            another weight.
           </p>
           <p>
-            If the published file itself looks wrong, the correction belongs upstream, with the project that publishes
-            it. The converter will show the corrected value as soon as the next daily file carries it.
+            If a figure itself looks wrong, it will be replaced when the next daily rate lands, and the date beside it
+            will move with it.
           </p>
         </div>
       </section>
 
       <section className="section prose-grid">
-        <h2>Credit</h2>
+        <h2>Credits</h2>
         <div>
           <p>
-            Rates are published by an independent open-source currency data project and redistributed here unchanged
-            under its own licence. The interface, lookup code, charts and written readouts are part of this project.
-            Flag artwork, coin marks and typefaces are credited in the repository.
+            The interface, currency marks, lookup code and charts are part of this project. Flag artwork and coin marks
+            are credited in the repository, along with the licences of the typefaces used here.
           </p>
         </div>
       </section>

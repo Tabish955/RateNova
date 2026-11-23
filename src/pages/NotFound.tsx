@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { BRAND } from '../lib/brand'
+import { pageTitle } from '../lib/brand'
 
 export function NotFoundPage() {
-  useDocumentTitle(`Page not found · ${BRAND.name}`)
+  useDocumentTitle(pageTitle('Page Not Found'))
 
   return (
     <section className="page-head">

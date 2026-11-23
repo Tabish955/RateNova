@@ -158,7 +158,7 @@ export function RateTable({
         <>
           <table className="sheet">
             <caption className="visually-hidden">
-              Reference rates for one {base}, published {snapshot.date || 'today'}
+              Reference rates for one {base}, dated {snapshot.date || 'today'}
             </caption>
             <thead>
               <tr>

@@ -65,6 +65,24 @@ describe('Converter', () => {
     localStorage.clear()
   })
 
+  it('prices a metal by the weight unit the user picks', async () => {
+    const user = userEvent.setup()
+    render(<Converter initial={{ from: 'XAU', to: 'PKR', amount: 1 }} currencies={currencies} />)
+
+    expect(await screen.findByDisplayValue('276.38')).toBeInTheDocument()
+    expect(screen.getAllByText('1 oz t XAU = 276.382 PKR').length).toBeGreaterThan(0)
+
+    const group = screen.getByRole('group', { name: 'Weight unit for the amount you convert' })
+    await user.click(within(group).getByRole('button', { name: 'tola' }))
+
+    expect(screen.getByDisplayValue('103.64')).toBeInTheDocument()
+    expect(screen.getAllByText('1 tola XAU = 103.643 PKR').length).toBeGreaterThan(0)
+    expect(screen.getByText(/priced per troy ounce \(31.103 g\)/)).toBeInTheDocument()
+
+    await user.click(within(group).getByRole('button', { name: 'g' }))
+    expect(screen.getAllByText('1 g XAU = 8.8859 PKR').length).toBeGreaterThan(0)
+  })
+
   it('offers a printable slip of the conversion', async () => {
     const user = userEvent.setup()
     const print = vi.fn()

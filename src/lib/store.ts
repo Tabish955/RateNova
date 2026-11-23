@@ -80,14 +80,12 @@ export async function loadRates(
   const { force = false, signal } = options
 
   if (!force) {
+    // The memory map starts empty on every page load and every tab focus, so the
+    // first request of a visit always goes to the network. A stored copy is a
+    // fallback for a failed request, never the answer to a fresh visit.
     const inMemory = ratesMemory.get(code)
     if (inMemory && Date.now() - inMemory.fetchedAt < RATES_TTL) {
       return { snapshot: inMemory, stale: false }
-    }
-    const stored = readLocal<RatesSnapshot>(key)
-    if (stored && Date.now() - stored.savedAt < RATES_TTL) {
-      ratesMemory.set(code, stored.value)
-      return { snapshot: stored.value, stale: false }
     }
     const pending = ratesInFlight.get(code)
     if (pending) return pending

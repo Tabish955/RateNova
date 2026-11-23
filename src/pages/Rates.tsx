@@ -5,7 +5,7 @@ import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatDateLong } from '../lib/format'
 import { readPrefs, writePrefs, type Prefs } from '../lib/store'
-import { BRAND } from '../lib/brand'
+import { pageTitle } from '../lib/brand'
 
 export function RatesPage() {
   const [params, setParams] = useSearchParams()
@@ -18,8 +18,8 @@ export function RatesPage() {
   const count = rates.snapshot ? Object.keys(rates.snapshot.rates).length : 0
 
   useDocumentTitle(
-    `Exchange rates for 1 ${base} · ${BRAND.name}`,
-    `Reference rates for every published code against ${base}${
+    pageTitle(`Exchange Rates for 1 ${base}`),
+    `Reference rates for every listed code against ${base}${
       date ? `, dated ${formatDateLong(date)}` : ''
     }. Sort, search and download the full sheet.`,
   )
@@ -52,12 +52,12 @@ export function RatesPage() {
       <section className="page-head">
         <h1>The rate sheet</h1>
         <p className="page-lede">
-          Every code in the published file, priced against one base currency.
-          {date ? ` Dated ${formatDateLong(date)}.` : ' Reading the published date.'}
+          Every code in the sheet, priced against one base currency.
+          {date ? ` Dated ${formatDateLong(date)}.` : ' Reading the date.'}
         </p>
         <p className="page-meta">
           {count > 0 ? `${count} codes today. ` : ''}
-          Names and codes are copied from the file; assets are crypto or metals, not currencies.
+          Names and codes are listed as they are; assets are crypto or metals, not currencies.
         </p>
       </section>
 
@@ -76,7 +76,8 @@ export function RatesPage() {
         />
         {rates.stale && rates.snapshot ? (
           <p className="state-note">
-            This copy was stored on this device and the fresh request failed. The date above is the file's own date.
+            This copy was stored on this device and the fresh request failed. The date above is the rate's own
+            date.
           </p>
         ) : null}
       </section>

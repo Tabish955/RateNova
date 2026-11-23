@@ -6,7 +6,7 @@ import { PairChart } from '../components/PairChart'
 import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatAmount, formatDateLong, formatRate } from '../lib/format'
-import { BRAND } from '../lib/brand'
+import { pageTitle } from '../lib/brand'
 
 const PAIR_PATTERN = /^([a-z0-9]{2,12})-to-([a-z0-9]{2,12})$/i
 const AMOUNTS = [1, 10, 50, 100, 500, 1000]
@@ -38,9 +38,9 @@ export function PairPage() {
   const sameCurrency = from === to
 
   useDocumentTitle(
-    invalid ? `Pair not found · ${BRAND.name}` : `${from} to ${to} exchange rate · ${BRAND.name}`,
+    invalid ? pageTitle('Pair Not Found') : pageTitle(`${from} to ${to} Exchange Rate`),
     invalid
-      ? 'That currency pair is not in the published file.'
+      ? 'That currency pair is not in the list.'
       : `Reference rate for ${from} to ${to}${rates.snapshot?.date ? `, dated ${formatDateLong(rates.snapshot.date)}` : ''}.`,
   )
 
@@ -57,10 +57,11 @@ export function PairPage() {
   if (invalid) {
     return (
       <section className="page-head">
-        <h1>That pair is not in the file</h1>
+        <h1>That pair is not on the list</h1>
         <p className="page-lede">
           {parsed
-            ? `${from} or ${to} is not among the codes published today. Codes are three letters for currencies, and short symbols for assets.`
+            ? `${from} or ${to} is not among the codes listed today. Codes are three letters for currencies, and
+              short symbols for assets.`
             : 'The address does not look like a currency pair. A pair address ends with two codes around the word to, for example usd-to-pkr.'}
         </p>
         <p className="page-meta">
@@ -95,8 +96,8 @@ export function PairPage() {
                   rates.snapshot?.date ? `, reference rate for ${formatDateLong(rates.snapshot.date)}` : ''
                 }.`
               : rates.status === 'loading'
-                ? 'Reading the published file.'
-                : `No published rate for ${from} to ${to} today.`}
+                ? 'Reading the rate.'
+                : `No rate for ${from} to ${to} today.`}
         </p>
       </section>
 
@@ -116,7 +117,7 @@ export function PairPage() {
           <h2 className="amounts-title">Other amounts</h2>
           {rate == null ? (
             <p className="state-note">
-              {rates.status === 'loading' ? 'Reading the published file.' : 'No rate was published for this pair today.'}
+              {rates.status === 'loading' ? 'Reading the rate.' : 'No rate for this pair today.'}
             </p>
           ) : (
             <table className="amount-table">
