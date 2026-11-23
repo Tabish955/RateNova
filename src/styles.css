@@ -1208,6 +1208,45 @@ a:active {
   background: var(--paper);
 }
 
+.slip-count {
+  margin: -6px 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.slip-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 2;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.82rem;
+  box-shadow: 0 10px 30px rgba(18, 14, 8, 0.28);
+  animation: toast-in 160ms ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.slip-preview-marks {
+  display: inline-flex;
+  gap: 2px;
+}
+
 .slip-add-hint {
   margin: 3px 0 0;
   font-size: 0.74rem;

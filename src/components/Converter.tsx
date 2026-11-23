@@ -77,8 +77,11 @@ export function Converter({ initial, currencies, onChange }: Props) {
   const [fromRaw, setFromRaw] = useState(() => formatAmount(initial.amount, initial.from.toUpperCase()))
   const [toRaw, setToRaw] = useState('')
   const [source, setSource] = useState<'from' | 'to'>('from')
-  const [picker, setPicker] = useState<'from' | 'to' | 'slip' | null>(null)
-  const [slipCodes, setSlipCodes] = useState<string[]>([])
+  const [picker, setPicker] = useState<'from' | 'to' | 'slipBase' | 'slipQuote' | null>(null)
+  const [slipPairs, setSlipPairs] = useState<Array<{ from: string; to: string }>>([])
+  const [slipDraftFrom, setSlipDraftFrom] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const noticeTimer = useRef<number | null>(null)
   const [slipOpen, setSlipOpen] = useState(false)
   const [slipIntent, setSlipIntent] = useState<'print' | 'pdf'>('print')
   const [exporting, setExporting] = useState(false)
@@ -185,14 +188,62 @@ export function Converter({ initial, currencies, onChange }: Props) {
       nudge(side, event.key === 'ArrowUp' ? 1 : -1, event.shiftKey ? 10 : 1)
     }
 
+  /** A short message inside the slip, for a choice the slip refuses. */
+  const showNotice = (message: string) => {
+    setNotice(message)
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 5000)
+  }
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current)
+    },
+    [],
+  )
+
+  /** Opens the two step picker: first currency, then the one it converts to. */
+  const addPair = () => {
+    if (slipPairs.length >= SLIP_LIMIT) {
+      showNotice(`A slip holds ${SLIP_LIMIT} pairs. Remove one to add another.`)
+      return
+    }
+    setSlipDraftFrom(null)
+    setPicker('slipBase')
+  }
+
   const handlePick = (code: string) => {
-    if (picker === 'slip') {
-      // The pair already has its own rows, so only other currencies are added.
-      if (code !== from && code !== to) {
-        setSlipCodes((current) =>
-          current.includes(code) || current.length >= SLIP_LIMIT ? current : [...current, code],
-        )
+    if (picker === 'slipBase') {
+      setSlipDraftFrom(code)
+      setPicker('slipQuote')
+    } else if (picker === 'slipQuote') {
+      const base = slipDraftFrom
+      setSlipDraftFrom(null)
+      setPicker(null)
+      if (!base) return
+      if (code === base) {
+        showNotice('A pair needs two different currencies.')
+        return
       }
+      if (
+        (base === from && code === to) ||
+        slipPairs.some((pair) => pair.from === base && pair.to === code)
+      ) {
+        showNotice(`${base} to ${code} is already on the slip.`)
+        return
+      }
+      const table = rates.snapshot?.rates
+      if (!table || table[base.toLowerCase()] == null || table[code.toLowerCase()] == null) {
+        showNotice(`No reference rate for ${base} to ${code} on this date.`)
+        return
+      }
+      if (slipPairs.length >= SLIP_LIMIT) {
+        showNotice(`A slip holds ${SLIP_LIMIT} pairs. Remove one to add another.`)
+        return
+      }
+      setSlipPairs((current) =>
+        current.length >= SLIP_LIMIT ? current : [...current, { from: base, to: code }],
+      )
     } else if (picker === 'from') {
       if (source === 'from') {
         setFromRaw(amountInFrom != null ? formatAmount(amountInFrom, code) : '')
@@ -207,34 +258,47 @@ export function Converter({ initial, currencies, onChange }: Props) {
     setCopyState('idle')
   }
 
-  // A slip never lists the pair twice: switching currency drops the clash.
+  // A slip never lists the desk pair twice: switching currency drops the clash.
   useEffect(() => {
-    setSlipCodes((current) => {
-      const next = current.filter((code) => code !== from && code !== to)
+    setSlipPairs((current) => {
+      const next = current.filter((pair) => !(pair.from === from && pair.to === to))
       return next.length === current.length ? current : next
     })
   }, [from, to])
 
-  // One row per currency the reader added to the slip. The rate is the same
-  // conversion the desk shows, taken from the base amount in its own unit.
+  /**
+   * One row per pair the reader added. The published table is quoted against the
+   * desk's base, so a pair between any two codes is the ratio of their two
+   * entries — no second request, and the same day's date as the headline.
+   */
   const slipExtras = useMemo(() => {
     const table = rates.snapshot?.rates
     if (!table || amountInFrom == null) return []
-    return slipCodes.flatMap((code) => {
-      if (code === from || code === to) return []
-      const raw = table[code.toLowerCase()]
-      if (raw == null) return []
-      const unitRate = applyUnits(raw, { fromUnit, toUnit: 'ozt', fromIsMetal, toIsMetal: false })
+    const label = (code: string) => unitLabel(code, 'ozt', unitKind(code) === 'metal')
+    return slipPairs.flatMap((pair) => {
+      const a = pair.from
+      const b = pair.to
+      const rateA = table[a.toLowerCase()]
+      const rateB = table[b.toLowerCase()]
+      if (rateA == null || rateB == null || rateA <= 0) return []
+      const cross = rateB / rateA
+      if (!Number.isFinite(cross) || cross <= 0) return []
       return [
         {
-          code,
-          name: nameFor(currencies, code) ?? code,
-          rate: formatRate(unitRate),
-          amount: formatAmount(amountInFrom * unitRate, code),
+          from: a,
+          to: b,
+          send: `${formatAmount(amountInFrom, a)} ${label(a)}`,
+          rate: `1 ${label(a)} = ${formatRate(cross)} ${label(b)}`,
+          receive: `${formatAmount(amountInFrom * cross, b)} ${label(b)}`,
         },
       ]
     })
-  }, [amountInFrom, currencies, from, fromIsMetal, fromUnit, rates.snapshot, slipCodes, to])
+  }, [amountInFrom, rates.snapshot, slipPairs])
+
+  const slipPairCodes = useMemo(
+    () => [...new Set(slipPairs.flatMap((pair) => [pair.from, pair.to]))],
+    [slipPairs],
+  )
 
   const slipDocument = (): SlipDocument => ({
     eyebrow: 'Reference conversion',
@@ -257,7 +321,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
         value: `1 ${unitLabel(from, fromUnit, fromIsMetal)} = ${rateLabel?.forward ?? '0'} ${unitLabel(to, toUnit, toIsMetal)}`,
       },
     ],
-    extras: slipExtras.map(({ code, name, rate, amount }) => ({ code, name, rate, amount })),
+    extras: slipExtras,
     note:
       'Reference rate only. Banks, cards and exchange counters add their own spread and fees, ' +
       'so the price you get will differ. Nothing on this slip is a quote or an offer.',
@@ -277,7 +341,11 @@ export function Converter({ initial, currencies, onChange }: Props) {
     try {
       const doc = slipDocument()
       // The artwork is drawn here, in the browser; a slip still exports if it fails.
-      doc.marks = await rasteriseMarks([from, to, ...slipExtras.map((extra) => extra.code)])
+      doc.marks = await rasteriseMarks([
+        from,
+        to,
+        ...slipExtras.flatMap((extra) => [extra.from, extra.to]),
+      ])
       const stamp = (rates.snapshot?.date ?? new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '')
       downloadPdf(buildSlipPdf(doc), `${BRAND.wordmark}-${from}-${to}-${stamp}.pdf`)
     } finally {
@@ -603,12 +671,13 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <dd>{rates.snapshot?.date ? formatDateLong(rates.snapshot.date) : 'not available'}</dd>
           </div>
           {slipExtras.map((extra) => (
-            <div key={extra.code}>
+            <div key={`${extra.from}-${extra.to}`}>
               <dt>
-                <CurrencyMark code={extra.code} size="sm" /> {extra.code} · {extra.name}
+                <CurrencyMark code={extra.from} size="sm" />
+                <CurrencyMark code={extra.to} size="sm" /> {extra.from} to {extra.to}
               </dt>
               <dd>
-                1 {unitLabel(from, fromUnit, fromIsMetal)} = {extra.rate} {extra.code} · {extra.amount} {extra.code}
+                {extra.send} → {extra.receive} · {extra.rate}
               </dd>
             </div>
           ))}
@@ -674,23 +743,28 @@ export function Converter({ initial, currencies, onChange }: Props) {
                 </span>
               </li>
               {slipExtras.map((extra) => (
-                <li key={extra.code} className="slip-preview-extra">
-                  <CurrencyMark code={extra.code} size="sm" />
+                <li key={`${extra.from}-${extra.to}`} className="slip-preview-extra">
+                  <span className="slip-preview-marks">
+                    <CurrencyMark code={extra.from} size="sm" />
+                    <CurrencyMark code={extra.to} size="sm" />
+                  </span>
                   <span className="slip-preview-label">
-                    {extra.code}
-                    <span className="slip-preview-name">{extra.name}</span>
+                    {extra.from} to {extra.to}
+                    <span className="slip-preview-name">{extra.rate}</span>
                   </span>
                   <span className="slip-preview-value num">
-                    {extra.amount} {extra.code}
-                    <span className="slip-preview-rate">
-                      1 {unitLabel(from, fromUnit, fromIsMetal)} = {extra.rate} {extra.code}
-                    </span>
+                    {extra.receive}
+                    <span className="slip-preview-rate">from {extra.send}</span>
                   </span>
                   <button
                     type="button"
                     className="slip-chip-x"
-                    onClick={() => setSlipCodes((current) => current.filter((code) => code !== extra.code))}
-                    aria-label={`Remove ${extra.code} from the slip`}
+                    onClick={() =>
+                      setSlipPairs((current) =>
+                        current.filter((pair) => !(pair.from === extra.from && pair.to === extra.to)),
+                      )
+                    }
+                    aria-label={`Remove ${extra.from} to ${extra.to} from the slip`}
                   >
                     ×
                   </button>
@@ -700,19 +774,26 @@ export function Converter({ initial, currencies, onChange }: Props) {
 
             <div className="slip-add-row">
               <div>
-                <p className="label">Which currencies?</p>
+                <p className="label">Which pairs?</p>
                 <p className="slip-add-hint">
-                  Add up to six more currencies. Each gets its own row, rate and amount on the slip.
+                  Up to {SLIP_LIMIT} separate pairs, such as KWD to PKR or USD to EUR. Each converts{' '}
+                  {fromDisplay || '0'} of its own first currency.
                 </p>
               </div>
-              {slipCodes.length < SLIP_LIMIT ? (
-                <button type="button" className="slip-add" onClick={() => setPicker('slip')}>
-                  + Add a currency
-                </button>
-              ) : (
-                <span className="slip-add-hint">{SLIP_LIMIT} is the most a slip holds.</span>
-              )}
+              <button type="button" className="slip-add" onClick={addPair}>
+                + Add a pair
+              </button>
             </div>
+            <p className="slip-count">
+              {slipPairs.length} of {SLIP_LIMIT} pairs
+              {slipPairs.length >= SLIP_LIMIT ? ' — a slip holds six. Remove one to add another.' : ''}
+            </p>
+
+            {notice && (
+              <p className="slip-toast" role="status" aria-live="polite">
+                {notice}
+              </p>
+            )}
 
             <div className="slip-panel-actions">
               <button
@@ -746,13 +827,20 @@ export function Converter({ initial, currencies, onChange }: Props) {
             ? 'Currency you convert from'
             : picker === 'to'
               ? 'Currency you receive'
-              : 'Add a currency to the slip'
+              : picker === 'slipBase'
+                ? 'Add a pair: first currency'
+                : 'Add a pair: second currency'
         }
-        selected={picker === 'from' ? from : picker === 'to' ? to : ''}
-        multiple={picker === 'slip'}
-        chosen={picker === 'slip' ? slipCodes : undefined}
+        selected={
+          picker === 'from' ? from : picker === 'to' ? to : picker === 'slipQuote' ? slipDraftFrom ?? '' : ''
+        }
+        multiple={picker === 'slipBase'}
+        chosen={picker === 'slipBase' || picker === 'slipQuote' ? slipPairCodes : undefined}
         onSelect={handlePick}
-        onClose={() => setPicker(null)}
+        onClose={() => {
+          setPicker(null)
+          setSlipDraftFrom(null)
+        }}
       />
     </div>
   )

@@ -17,19 +17,26 @@ function renderConverter() {
   )
 }
 
-/** Adds one currency through the picker the slip offers, then closes the list. */
-async function addToSlip(
+/** Walks the two step picker the slip offers: base currency, then quote. */
+async function addPair(
   user: ReturnType<typeof userEvent.setup>,
   slip: HTMLElement,
-  code: string,
+  base: string,
+  quote: string,
 ) {
-  await user.click(within(slip).getByRole('button', { name: '+ Add a currency' }))
-  const picker = await screen.findByRole('dialog', { name: 'Add a currency to the slip' })
-  const search = within(picker).getByLabelText('Search')
-  await user.clear(search)
-  await user.type(search, code)
-  await user.click(await within(picker).findByRole('button', { name: new RegExp(`^${code}`) }))
-  await user.click(within(picker).getByRole('button', { name: 'Close currency list' }))
+  await user.click(within(slip).getByRole('button', { name: '+ Add a pair' }))
+
+  const first = await screen.findByRole('dialog', { name: 'Add a pair: first currency' })
+  const baseSearch = within(first).getByLabelText('Search')
+  await user.clear(baseSearch)
+  await user.type(baseSearch, base)
+  await user.click(await within(first).findByRole('button', { name: new RegExp(`^${base}`) }))
+
+  const second = await screen.findByRole('dialog', { name: 'Add a pair: second currency' })
+  const quoteSearch = within(second).getByLabelText('Search')
+  await user.clear(quoteSearch)
+  await user.type(quoteSearch, quote)
+  await user.click(await within(second).findByRole('button', { name: new RegExp(`^${quote}`) }))
 }
 
 describe('Converter', () => {
@@ -124,44 +131,40 @@ describe('Converter', () => {
     expect(anchor.download).toMatch(/^ratenova-USD-PKR-\d{4}-\d{2}-\d{2}\.pdf$/)
   })
 
-  it('adds and removes currencies on the slip', async () => {
+  it('adds a separate pair, converted from its own base', async () => {
     const user = userEvent.setup()
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
 
     await user.click(screen.getByRole('button', { name: /Export PDF/i }))
     const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
-    await user.click(within(slip).getByRole('button', { name: '+ Add a currency' }))
-    const picker = await screen.findByRole('dialog', { name: 'Add a currency to the slip' })
-    await user.type(within(picker).getByLabelText('Search'), 'EUR')
-    await user.click(await within(picker).findByRole('button', { name: /EUR/ }))
+    await addPair(user, slip, 'EUR', 'GBP')
 
-    const chip = await screen.findByRole('button', { name: 'Remove EUR from the slip' })
-    expect(chip).toBeInTheDocument()
-    expect(screen.getByText(/EUR · Euro/)).toBeInTheDocument()
-    expect(screen.getAllByText(/1 USD = 0\.909029 EUR/).length).toBeGreaterThan(0)
+    const row = within(slip).getByText('EUR to GBP').closest('li') as HTMLElement
+    expect(row).toHaveTextContent('1 EUR = 0.837915 GBP')
+    expect(row).toHaveTextContent('83.79 GBP')
+    expect(row).toHaveTextContent('from 100.00 EUR')
+    expect(within(slip).getByText('1 of 6 pairs')).toBeInTheDocument()
 
-    await user.click(chip)
-    expect(screen.queryByRole('button', { name: 'Remove EUR from the slip' })).not.toBeInTheDocument()
+    await user.click(within(slip).getByRole('button', { name: 'Remove EUR to GBP from the slip' }))
+    expect(within(slip).queryByText('EUR to GBP')).not.toBeInTheDocument()
+    expect(within(slip).getByText('0 of 6 pairs')).toBeInTheDocument()
   })
 
-  it('leaves a currency already in the pair off the slip', async () => {
+  it('refuses the pair the desk already shows', async () => {
     const user = userEvent.setup()
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
 
     await user.click(screen.getByRole('button', { name: /Export PDF/i }))
     const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
+    await addPair(user, slip, 'USD', 'PKR')
 
-    // USD is the pair's own base, so the picker must not add a second row for it.
-    await addToSlip(user, slip, 'USD')
-    expect(within(slip).queryByRole('button', { name: 'Remove USD from the slip' })).not.toBeInTheDocument()
-
-    await addToSlip(user, slip, 'EUR')
-    expect(within(slip).getByRole('button', { name: 'Remove EUR from the slip' })).toBeInTheDocument()
+    expect(await within(slip).findByRole('status')).toHaveTextContent('USD to PKR is already on the slip')
+    expect(within(slip).getByText('0 of 6 pairs')).toBeInTheDocument()
   })
 
-  it('holds six extra currencies and no more', async () => {
+  it('holds six pairs and says so when a seventh is asked for', async () => {
     const user = userEvent.setup()
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
@@ -169,13 +172,22 @@ describe('Converter', () => {
     await user.click(screen.getByRole('button', { name: /Export PDF/i }))
     const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
 
-    for (const code of ['EUR', 'GBP', 'INR', 'AED', 'SAR', 'JPY']) {
-      await addToSlip(user, slip, code)
-    }
+    const pairs: Array<[string, string]> = [
+      ['EUR', 'GBP'],
+      ['EUR', 'JPY'],
+      ['GBP', 'CHF'],
+      ['INR', 'AED'],
+      ['SAR', 'JPY'],
+      ['AED', 'CHF'],
+    ]
+    for (const [base, quote] of pairs) await addPair(user, slip, base, quote)
 
-    expect(within(slip).queryByRole('button', { name: '+ Add a currency' })).not.toBeInTheDocument()
-    expect(within(slip).getByText(/6 is the most a slip holds/)).toBeInTheDocument()
-    expect(slip.querySelectorAll('.slip-preview-extra')).toHaveLength(6)
+    expect(within(slip).getAllByRole('listitem')).toHaveLength(8)
+    expect(within(slip).getByText(/6 of 6 pairs/)).toBeInTheDocument()
+
+    await user.click(within(slip).getByRole('button', { name: '+ Add a pair' }))
+    expect(within(slip).getByRole('status')).toHaveTextContent('A slip holds 6 pairs')
+    expect(screen.queryByRole('dialog', { name: 'Add a pair: first currency' })).not.toBeInTheDocument()
   })
 
   it('offers a printable slip of the conversion', async () => {
