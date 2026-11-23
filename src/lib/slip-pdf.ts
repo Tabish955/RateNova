@@ -7,13 +7,23 @@
  * page weight unchanged, works offline, and means the exported file never leaves
  * the browser — the only thing a slip says about the visitor is what they typed.
  *
+ * The artwork is handed in already rasterised (see `slip-marks.ts`): each mark
+ * becomes a small RGB image object, placed beside its row. A code with no
+ * artwork gets a monogram tile drawn in vector, so a long-tail coin still looks
+ * deliberate rather than broken.
+ *
  * The output is PDF 1.4 with the two base-14 Helvetica faces and WinAnsi text,
  * so every reader opens it without an embedded font.
  */
 
-export type SlipRow = { label: string; value: string }
+export type SlipRow = { label: string; value: string; code?: string }
 
 export type SlipExtra = { code: string; name: string; rate: string; amount: string }
+
+/** Raw pixels, no alpha: what an image object wants. */
+export type SlipRaster = { width: number; height: number; rgb: Uint8Array }
+
+export type SlipMarkSet = Record<string, SlipRaster | undefined>
 
 export type SlipDocument = {
   /** Small caps line above the title, e.g. REFERENCE CONVERSION. */
@@ -24,6 +34,9 @@ export type SlipDocument = {
   subtitle: string
   rows: SlipRow[]
   extras: SlipExtra[]
+  marks?: SlipMarkSet
+  /** Codes shown as artwork beside the title. */
+  pair?: [string, string]
   note: string
   footer: string
 }
@@ -76,14 +89,29 @@ function escapePdf(text: string): string {
   return latin(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
 }
 
-function text(font: 'F1' | 'F2', size: number, color: [number, number, number], x: number, y: number, body: string, tracking = 0): string {
+function text(
+  font: 'F1' | 'F2',
+  size: number,
+  color: [number, number, number],
+  x: number,
+  y: number,
+  body: string,
+  tracking = 0,
+): string {
   const color3 = color.map((value) => value.toFixed(3)).join(' ')
   const spacing = tracking > 0 ? `${tracking.toFixed(2)} Tc ` : ''
   const reset = tracking > 0 ? ' 0 Tc' : ''
   return `BT /${font} ${size} Tf ${color3} rg ${spacing}1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${escapePdf(body)}) Tj${reset} ET`
 }
 
-function line(x1: number, y1: number, x2: number, y2: number, color: [number, number, number], width = 0.7): string {
+function line(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color: [number, number, number],
+  width = 0.7,
+): string {
   const color3 = color.map((value) => value.toFixed(3)).join(' ')
   return `q ${color3} RG ${width} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S Q`
 }
@@ -111,20 +139,56 @@ export function wrapText(body: string, max: number): string[] {
   return lines
 }
 
-function content(doc: SlipDocument): string {
+type Placement = { name: string; raster: SlipRaster }
+
+function content(doc: SlipDocument): { ops: string; images: Placement[] } {
   const ops: string[] = []
+  const images: Placement[] = []
+  /** One image object per distinct raster: a pair drawn twice is stored once. */
+  const stored = new Map<SlipRaster, string>()
+  const marks = doc.marks ?? {}
+
+  const initials = (code: string): string => code.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() || '??'
+
+  /** Artwork when there is some, a small monogram tile when there is not. */
+  const mark = (code: string | undefined, x: number, y: number, height: number): string => {
+    if (!code) return ''
+    const raster = marks[code.toLowerCase()]
+    if (raster && raster.width > 0 && raster.height > 0) {
+      let name = stored.get(raster)
+      if (!name) {
+        name = `Im${images.length}`
+        images.push({ name, raster })
+        stored.set(raster, name)
+      }
+      const width = Math.min(height * 1.9, Math.max(height * 0.5, (height * raster.width) / raster.height))
+      return `q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /${name} Do Q`
+    }
+    const size = height
+    const color3 = INK.map((value) => value.toFixed(3)).join(' ')
+    return (
+      `q ${color3} rg ${x.toFixed(2)} ${y.toFixed(2)} ${size.toFixed(2)} ${size.toFixed(2)} re f Q ` +
+      text('F2', size * 0.42, [1, 1, 1], x + size * 0.2, y + size * 0.34, initials(code))
+    )
+  }
 
   ops.push(text('F2', 22, INK, MARGIN, 792, 'ratenova'))
   ops.push(text('F1', 8, ACCENT, RIGHT - 132, 794, doc.eyebrow.toUpperCase(), 1.8))
   ops.push(rule(778, ACCENT, 0.9))
+
+  if (doc.pair) {
+    ops.push(mark(doc.pair[1], RIGHT - 30, 716, 26))
+    ops.push(mark(doc.pair[0], RIGHT - 66, 716, 26))
+  }
 
   ops.push(text('F2', 26, INK, MARGIN, 726, doc.title))
   ops.push(text('F1', 10.5, SOFT, MARGIN, 704, doc.subtitle))
 
   let y = 664
   for (const row of doc.rows) {
-    ops.push(text('F1', 9.5, SOFT, MARGIN, y, row.label.toUpperCase(), 0.9))
-    ops.push(text('F2', 11, INK, MARGIN + 190, y, row.value))
+    ops.push(mark(row.code, MARGIN, y - 3, 15))
+    ops.push(text('F1', 9.5, SOFT, MARGIN + 26, y, row.label.toUpperCase(), 0.9))
+    ops.push(text('F2', 11, INK, MARGIN + 214, y, row.value))
     ops.push(rule(y - 8, RULE, 0.4))
     y -= 26
   }
@@ -134,23 +198,23 @@ function content(doc: SlipDocument): string {
     ops.push(text('F2', 9, ACCENT, MARGIN, y, 'ALSO ON THIS SLIP', 1.4))
     y -= 20
     ops.push(text('F1', 8, SOFT, MARGIN, y, 'CODE', 1.1))
-    ops.push(text('F1', 8, SOFT, MARGIN + 90, y, 'NAME', 1.1))
+    ops.push(text('F1', 8, SOFT, MARGIN + 80, y, 'NAME', 1.1))
     ops.push(text('F1', 8, SOFT, MARGIN + 250, y, 'RATE', 1.1))
     ops.push(text('F1', 8, SOFT, MARGIN + 390, y, 'AMOUNT', 1.1))
     y -= 6
     ops.push(rule(y, RULE, 0.4))
-    y -= 15
+    y -= 16
     for (const extra of doc.extras) {
-      ops.push(text('F2', 10, INK, MARGIN, y, extra.code))
-      ops.push(text('F1', 9.5, SOFT, MARGIN + 90, y, extra.name.slice(0, 28)))
+      ops.push(mark(extra.code, MARGIN, y - 2, 13))
+      ops.push(text('F2', 10, INK, MARGIN + 22, y, extra.code))
+      ops.push(text('F1', 9.5, SOFT, MARGIN + 80, y, extra.name.slice(0, 26)))
       ops.push(text('F1', 9.5, INK, MARGIN + 250, y, extra.rate))
       ops.push(text('F1', 9.5, INK, MARGIN + 390, y, extra.amount))
-      y -= 20
+      y -= 21
     }
   }
 
-  const noteTop = y - 24
-  let noteY = noteTop
+  let noteY = y - 24
   for (const paragraph of doc.note.split('\n')) {
     for (const wrapped of wrapText(paragraph, 92)) {
       ops.push(text('F1', 8.5, SOFT, MARGIN, noteY, wrapped))
@@ -163,46 +227,117 @@ function content(doc: SlipDocument): string {
   ops.push(text('F1', 8, SOFT, MARGIN, 80, doc.footer))
   ops.push(text('F1', 8, ACCENT, RIGHT - 96, 80, 'ratenova.vercel.app'))
 
-  return ops.join('\n')
+  return { ops: ops.join('\n'), images }
 }
 
-function streamObject(body: string): string {
-  const body1 = latin(body)
-  return `<< /Length ${body1.length} >>\nstream\n${body1}\nendstream`
+/** Byte-level assembly, so image payloads and text offsets share one clock. */
+class PdfFile {
+  private parts: Uint8Array[] = []
+  private offsets: number[] = []
+  length = 0
+
+  text(body: string): void {
+    const bytes = new Uint8Array(body.length)
+    for (let index = 0; index < body.length; index += 1) bytes[index] = body.charCodeAt(index) & 0xff
+    this.bytes(bytes)
+  }
+
+  bytes(bytes: Uint8Array): void {
+    this.parts.push(bytes)
+    this.length += bytes.length
+  }
+
+  startObject(index: number): void {
+    this.offsets[index - 1] = this.length
+    this.text(`${index} 0 obj\n`)
+  }
+
+  endObject(): void {
+    this.text('endobj\n')
+  }
+
+  finish(objectCount: number, xrefStart: number): Uint8Array {
+    const head = `trailer\n<< /Size ${objectCount + 1} /Root 1 0 R /Info 2 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
+    this.text(head)
+    const total = this.parts.reduce((sum, part) => sum + part.length, 0)
+    const out = new Uint8Array(total)
+    let at = 0
+    for (const part of this.parts) {
+      out.set(part, at)
+      at += part.length
+    }
+    return out
+  }
+
+  get xrefTable(): string {
+    let table = `xref\n0 ${this.offsets.length + 1}\n0000000000 65535 f \n`
+    for (const offset of this.offsets) {
+      table += `${String(offset).padStart(10, '0')} 00000 n \n`
+    }
+    return table
+  }
 }
 
-/** Assembles the file: header, six objects, the cross-reference table, trailer. */
+/** Assembles the file: header, objects (with artwork), cross-reference table, trailer. */
 export function buildSlipPdf(doc: SlipDocument): Uint8Array {
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
-      '/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>',
-    streamObject(content(doc)),
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  const { ops, images } = content(doc)
+  const contentBytes = (() => {
+    const bytes = new Uint8Array(ops.length)
+    for (let index = 0; index < ops.length; index += 1) bytes[index] = ops.charCodeAt(index) & 0xff
+    return bytes
+  })()
+
+  // Objects 1-7 are the catalogue, info, pages, page, the two fonts and the
+  // content stream, so artwork begins at 8.
+  const xObjects = images
+    .map((image, index) => `/${image.name} ${8 + index} 0 R`)
+    .join(' ')
+
+  const objects: Array<{ dict: string; body?: Uint8Array }> = [
+    { dict: '<< /Type /Catalog /Pages 3 0 R >>' },
+    {
+      dict: `<< /Title (${escapePdf(doc.title)}) /Producer (ratenova) /Creator (ratenova) >>`,
+    },
+    { dict: '<< /Type /Pages /Kids [4 0 R] /Count 1 >>' },
+    {
+      dict:
+        `<< /Type /Page /Parent 3 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
+        `/Resources << /Font << /F1 5 0 R /F2 6 0 R >> ` +
+        (images.length > 0 ? `/XObject << ${xObjects} >> ` : '') +
+        `>> /Contents 7 0 R >>`,
+    },
+    { dict: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>' },
+    { dict: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>' },
+    { dict: `<< /Length ${contentBytes.length} >>`, body: contentBytes },
   ]
 
-  let body = '%PDF-1.4\n'
-  const offsets: number[] = []
+  for (const image of images) {
+    const { width, height, rgb } = image.raster
+    objects.push({
+      dict:
+        `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${rgb.length} >>`,
+      body: rgb,
+    })
+  }
+
+  const file = new PdfFile()
+  file.text('%PDF-1.4\n')
   objects.forEach((object, index) => {
-    offsets.push(body.length)
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`
+    file.startObject(index + 1)
+    if (object.body) {
+      file.text(`${object.dict}\nstream\n`)
+      file.bytes(object.body)
+      file.text('\nendstream\n')
+    } else {
+      file.text(`${object.dict}\n`)
+    }
+    file.endObject()
   })
 
-  const xrefStart = body.length
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
-  for (const offset of offsets) {
-    body += `${String(offset).padStart(10, '0')} 00000 n \n`
-  }
-  body +=
-    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info << /Producer (ratenova) /Title (${escapePdf(doc.title)}) >> >>\n` +
-    `startxref\n${xrefStart}\n%%EOF\n`
-
-  // Every character is single-byte, so the string and the file share offsets.
-  const bytes = new Uint8Array(body.length)
-  for (let index = 0; index < body.length; index += 1) bytes[index] = body.charCodeAt(index) & 0xff
-  return bytes
+  const xrefStart = file.length
+  file.text(file.xrefTable)
+  return file.finish(objects.length, xrefStart)
 }
 
 /** Hands the file to the browser. Nothing is uploaded; the object URL is local. */

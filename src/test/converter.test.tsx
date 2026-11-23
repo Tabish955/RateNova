@@ -2,6 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Converter } from '../components/Converter'
+
+vi.mock('../lib/slip-marks', () => ({
+  rasteriseMarks: vi.fn(async () => ({})),
+}))
 import { buildCurrencyList } from '../lib/currencies'
 import { CURRENCIES, mockApi } from './fixtures'
 
@@ -11,6 +15,21 @@ function renderConverter() {
   return render(
     <Converter initial={{ from: 'USD', to: 'PKR', amount: 100 }} currencies={currencies} />,
   )
+}
+
+/** Adds one currency through the picker the slip offers, then closes the list. */
+async function addToSlip(
+  user: ReturnType<typeof userEvent.setup>,
+  slip: HTMLElement,
+  code: string,
+) {
+  await user.click(within(slip).getByRole('button', { name: '+ Add a currency' }))
+  const picker = await screen.findByRole('dialog', { name: 'Add a currency to the slip' })
+  const search = within(picker).getByLabelText('Search')
+  await user.clear(search)
+  await user.type(search, code)
+  await user.click(await within(picker).findByRole('button', { name: new RegExp(`^${code}`) }))
+  await user.click(within(picker).getByRole('button', { name: 'Close currency list' }))
 }
 
 describe('Converter', () => {
@@ -93,6 +112,8 @@ describe('Converter', () => {
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
     await user.click(screen.getByRole('button', { name: /Export PDF/i }))
+    const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
+    await user.click(within(slip).getByRole('button', { name: /Export PDF/i }))
 
     expect(createObjectURL).toHaveBeenCalledTimes(1)
     const blob = createObjectURL.mock.calls[0][0]
@@ -108,7 +129,9 @@ describe('Converter', () => {
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
 
-    await user.click(screen.getByRole('button', { name: '+ Add a currency' }))
+    await user.click(screen.getByRole('button', { name: /Export PDF/i }))
+    const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
+    await user.click(within(slip).getByRole('button', { name: '+ Add a currency' }))
     const picker = await screen.findByRole('dialog', { name: 'Add a currency to the slip' })
     await user.type(within(picker).getByLabelText('Search'), 'EUR')
     await user.click(await within(picker).findByRole('button', { name: /EUR/ }))
@@ -116,10 +139,43 @@ describe('Converter', () => {
     const chip = await screen.findByRole('button', { name: 'Remove EUR from the slip' })
     expect(chip).toBeInTheDocument()
     expect(screen.getByText(/EUR · Euro/)).toBeInTheDocument()
-    expect(screen.getByText(/1 USD = 0.909029 EUR/)).toBeInTheDocument()
+    expect(screen.getAllByText(/1 USD = 0\.909029 EUR/).length).toBeGreaterThan(0)
 
     await user.click(chip)
     expect(screen.queryByRole('button', { name: 'Remove EUR from the slip' })).not.toBeInTheDocument()
+  })
+
+  it('leaves a currency already in the pair off the slip', async () => {
+    const user = userEvent.setup()
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    await user.click(screen.getByRole('button', { name: /Export PDF/i }))
+    const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
+
+    // USD is the pair's own base, so the picker must not add a second row for it.
+    await addToSlip(user, slip, 'USD')
+    expect(within(slip).queryByRole('button', { name: 'Remove USD from the slip' })).not.toBeInTheDocument()
+
+    await addToSlip(user, slip, 'EUR')
+    expect(within(slip).getByRole('button', { name: 'Remove EUR from the slip' })).toBeInTheDocument()
+  })
+
+  it('holds six extra currencies and no more', async () => {
+    const user = userEvent.setup()
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    await user.click(screen.getByRole('button', { name: /Export PDF/i }))
+    const slip = await screen.findByRole('dialog', { name: 'Slip preview' })
+
+    for (const code of ['EUR', 'GBP', 'INR', 'AED', 'SAR', 'JPY']) {
+      await addToSlip(user, slip, code)
+    }
+
+    expect(within(slip).queryByRole('button', { name: '+ Add a currency' })).not.toBeInTheDocument()
+    expect(within(slip).getByText(/6 is the most a slip holds/)).toBeInTheDocument()
+    expect(slip.querySelectorAll('.slip-preview-extra')).toHaveLength(6)
   })
 
   it('offers a printable slip of the conversion', async () => {
@@ -129,11 +185,13 @@ describe('Converter', () => {
     renderConverter()
 
     await screen.findByDisplayValue('27,638.23')
-    const slip = document.querySelector('.print-slip')
-    expect(slip).not.toBeNull()
-    expect(slip).toHaveTextContent('Reference conversion')
+    const printed = document.querySelector('.print-slip')
+    expect(printed).not.toBeNull()
+    expect(printed).toHaveTextContent('Reference conversion')
 
     await user.click(screen.getByRole('button', { name: /Print slip/i }))
+    const dialog = await screen.findByRole('dialog', { name: 'Slip preview' })
+    await user.click(within(dialog).getByRole('button', { name: /^Print$/i }))
     expect(print).toHaveBeenCalled()
     vi.unstubAllGlobals()
   })

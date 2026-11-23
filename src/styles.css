@@ -773,29 +773,6 @@ a:active {
   color: var(--ink-soft);
 }
 
-.slip-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-}
-
-.slip-row-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.slip-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .slip-chip,
 .slip-add {
   display: inline-flex;
@@ -1094,6 +1071,154 @@ a:active {
 
 .btn-compact {
   padding-inline: 10px;
+}
+
+.btn-solid {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.82rem;
+}
+
+.btn-solid:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-solid:disabled {
+  opacity: 0.6;
+}
+
+.slip-modal {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(720px, 88vh);
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(18, 14, 8, 0.22);
+}
+
+.slip-modal::backdrop {
+  background: rgba(18, 14, 8, 0.55);
+}
+
+.slip-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: inherit;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.slip-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.slip-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.slip-panel-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.slip-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.slip-preview li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.slip-preview-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.slip-preview-name {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  opacity: 0.8;
+}
+
+.slip-preview-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+.slip-preview-rate {
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+}
+
+.slip-preview-extra .slip-chip-x {
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  padding: 0 4px;
+}
+
+.slip-add-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.slip-add-hint {
+  margin: 3px 0 0;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.slip-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .spin {
@@ -2334,6 +2459,15 @@ a:active {
     color: #16130d;
     background: #fff;
     font-family: var(--sans);
+  }
+
+  .slip-lines .mark,
+  .slip-lines dt .mark {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    vertical-align: -2px;
   }
 
   .slip-head {
