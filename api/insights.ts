@@ -12,19 +12,16 @@ import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, windowFact
  * the arithmetic readout is returned instead. The page therefore always has
  * something true to print, whether or not a model answers.
  *
- * ┌──────────────────────────────────────────────────────────────────────┐
- * │  PASTE YOUR GROQ KEY IN THE LINE BELOW                               │
- * │  It stays on the server: this file is never bundled into the page.   │
- * │  On Vercel the environment variable GROQ_API_KEY is used instead.    │
- * └──────────────────────────────────────────────────────────────────────┘
+ * The key is read from the environment and nothing else: GROQ_API_KEY is set
+ * in Vercel (Settings → Environment Variables, Production and Preview) and in a
+ * local .env file for `npm run dev`. No key is ever written into this file, so
+ * nothing secret can be committed, pushed or copied out of the repository.
  */
-
-const GROQ_KEY_PASTED = ''
 
 /** Everything below is a switch you can leave alone. */
 const GROQ_URL = process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1/chat/completions'
 const MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
-const KEY = (GROQ_KEY_PASTED || process.env.GROQ_API_KEY || '').trim()
+const KEY = (process.env.GROQ_API_KEY || '').trim()
 const TIMEOUT = 12000
 const CACHE_TTL = 10 * 60 * 1000
 const CACHE_LIMIT = 300
@@ -156,7 +153,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       provider: 'groq',
       model: MODEL,
       configured: KEY.length > 0,
-      hint: KEY.length > 0 ? 'POST a pair and its points.' : 'Set GROQ_API_KEY or paste the key into api/insights.ts.',
+      hint: KEY.length > 0 ? 'POST a pair and its points.' : 'Set GROQ_API_KEY in the environment.',
     })
     return
   }

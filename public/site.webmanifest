@@ -1,6 +1,6 @@
 {
-  "name": "Ratenova",
-  "short_name": "Ratenova",
+  "name": "Rate Nova",
+  "short_name": "Rate Nova",
   "description": "Daily reference rates for currencies, digital assets and metals.",
   "start_url": "/",
   "display": "standalone",

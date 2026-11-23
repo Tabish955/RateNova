@@ -768,6 +768,64 @@ a:active {
   font-size: 0.78rem;
 }
 
+.slip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.slip-row-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.slip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.slip-chip,
+.slip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+}
+
+.slip-chip-x {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.slip-chip:hover,
+.slip-add:hover {
+  border-color: var(--accent);
+}
+
+.slip-chip:hover .slip-chip-x {
+  color: var(--accent);
+}
+
+.slip-add {
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+
 .field-hint {
   font-size: 0.72rem;
   color: var(--ink-soft);

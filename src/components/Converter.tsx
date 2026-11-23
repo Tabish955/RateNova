@@ -20,11 +20,15 @@ import {
 import { unitKind } from '../lib/units'
 import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
-import { ChevronDown, CopyIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
+import { ChevronDown, CopyIcon, DownloadIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
+import { buildSlipPdf, downloadPdf, type SlipDocument } from '../lib/slip-pdf'
 import { LogoMark } from './Logo'
 import { useReturnRate } from '../hooks/useReturnRate'
 
 export type ConversionValue = { from: string; to: string; amount: number }
+
+/** A slip stays readable on one page, so it carries a handful of extra rows. */
+const SLIP_LIMIT = 6
 
 type Props = {
   initial: ConversionValue
@@ -72,7 +76,8 @@ export function Converter({ initial, currencies, onChange }: Props) {
   const [fromRaw, setFromRaw] = useState(() => formatAmount(initial.amount, initial.from.toUpperCase()))
   const [toRaw, setToRaw] = useState('')
   const [source, setSource] = useState<'from' | 'to'>('from')
-  const [picker, setPicker] = useState<'from' | 'to' | null>(null)
+  const [picker, setPicker] = useState<'from' | 'to' | 'slip' | null>(null)
+  const [slipCodes, setSlipCodes] = useState<string[]>([])
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [fromUnit, setFromUnit] = useState<MetalUnit>('ozt')
   const [toUnit, setToUnit] = useState<MetalUnit>('ozt')
@@ -176,7 +181,14 @@ export function Converter({ initial, currencies, onChange }: Props) {
     }
 
   const handlePick = (code: string) => {
-    if (picker === 'from') {
+    if (picker === 'slip') {
+      // The pair already has its own rows, so only other currencies are added.
+      if (code !== from && code !== to) {
+        setSlipCodes((current) =>
+          current.includes(code) || current.length >= SLIP_LIMIT ? current : [...current, code],
+        )
+      }
+    } else if (picker === 'from') {
       if (source === 'from') {
         setFromRaw(amountInFrom != null ? formatAmount(amountInFrom, code) : '')
       }
@@ -188,6 +200,60 @@ export function Converter({ initial, currencies, onChange }: Props) {
       setTo(code)
     }
     setCopyState('idle')
+  }
+
+  // A slip never lists the pair twice: switching currency drops the clash.
+  useEffect(() => {
+    setSlipCodes((current) => {
+      const next = current.filter((code) => code !== from && code !== to)
+      return next.length === current.length ? current : next
+    })
+  }, [from, to])
+
+  // One row per currency the reader added to the slip. The rate is the same
+  // conversion the desk shows, taken from the base amount in its own unit.
+  const slipExtras = useMemo(() => {
+    const table = rates.snapshot?.rates
+    if (!table || amountInFrom == null) return []
+    return slipCodes.flatMap((code) => {
+      if (code === from || code === to) return []
+      const raw = table[code.toLowerCase()]
+      if (raw == null) return []
+      const unitRate = applyUnits(raw, { fromUnit, toUnit: 'ozt', fromIsMetal, toIsMetal: false })
+      return [
+        {
+          code,
+          name: nameFor(currencies, code) ?? code,
+          rate: formatRate(unitRate),
+          amount: formatAmount(amountInFrom * unitRate, code),
+        },
+      ]
+    })
+  }, [amountInFrom, currencies, from, fromIsMetal, fromUnit, rates.snapshot, slipCodes, to])
+
+  const slipDocument = (): SlipDocument => ({
+    eyebrow: 'Reference conversion',
+    title: `${from} to ${to}`,
+    subtitle: rates.snapshot?.date ? `Reference rate for ${formatDateLong(rates.snapshot.date)}` : 'Reference rate',
+    rows: [
+      { label: 'You convert', value: `${fromDisplay || '0'} ${unitLabel(from, fromUnit, fromIsMetal)}` },
+      { label: 'You receive', value: `${toDisplay || '0'} ${unitLabel(to, toUnit, toIsMetal)}` },
+      {
+        label: 'Rate',
+        value: `1 ${unitLabel(from, fromUnit, fromIsMetal)} = ${rateLabel?.forward ?? '0'} ${unitLabel(to, toUnit, toIsMetal)}`,
+      },
+    ],
+    extras: slipExtras.map(({ code, name, rate, amount }) => ({ code, name, rate, amount })),
+    note:
+      'Reference rate only. Banks, cards and exchange counters add their own spread and fees, ' +
+      'so the price you get will differ. Nothing on this slip is a quote or an offer.',
+    footer: `Prepared ${formatDateTimeLocal(Date.now())} with ${BRAND.wordmark}`,
+  })
+
+  const handleExportPdf = () => {
+    if (!rateLabel) return
+    const stamp = (rates.snapshot?.date ?? new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '')
+    downloadPdf(buildSlipPdf(slipDocument()), `${BRAND.wordmark}-${from}-${to}-${stamp}.pdf`)
   }
 
   const handleCopy = async () => {
@@ -426,6 +492,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <PrinterIcon />
             <span>Print slip</span>
           </button>
+          <button type="button" className="btn-quiet btn-compact" onClick={handleExportPdf} disabled={!rateLabel}>
+            <DownloadIcon />
+            <span>Export PDF</span>
+          </button>
           <button type="button" className="btn-quiet btn-compact" onClick={handleCopy} disabled={!canCopy}>
             <CopyIcon />
             <span aria-live="polite">
@@ -439,6 +509,32 @@ export function Converter({ initial, currencies, onChange }: Props) {
         A reference rate for the day, stated with its date. A bank, card or exchange counter sets its own price,
         and fees are not part of this number.
       </p>
+
+      <div className="slip-row">
+        <span className="slip-row-label">Also on the slip</span>
+        <div className="slip-chips">
+          {slipExtras.map((extra) => (
+            <button
+              key={extra.code}
+              type="button"
+              className="slip-chip"
+              onClick={() => setSlipCodes((current) => current.filter((code) => code !== extra.code))}
+              aria-label={`Remove ${extra.code} from the slip`}
+              title={`${extra.name}: ${extra.amount} ${extra.code}`}
+            >
+              <span>{extra.code}</span>
+              <span className="slip-chip-x" aria-hidden="true">
+                ×
+              </span>
+            </button>
+          ))}
+          {slipCodes.length < SLIP_LIMIT && (
+            <button type="button" className="slip-add" onClick={() => setPicker('slip')}>
+              + Add a currency
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="print-slip" aria-hidden="true">
         <div className="slip-head">
@@ -473,6 +569,16 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <dt>Reference date</dt>
             <dd>{rates.snapshot?.date ? formatDateLong(rates.snapshot.date) : 'not available'}</dd>
           </div>
+          {slipExtras.map((extra) => (
+            <div key={extra.code}>
+              <dt>
+                {extra.code} · {extra.name}
+              </dt>
+              <dd>
+                1 {unitLabel(from, fromUnit, fromIsMetal)} = {extra.rate} {extra.code} · {extra.amount} {extra.code}
+              </dd>
+            </div>
+          ))}
         </dl>
         <p className="slip-note">
           Reference rate only. Banks, cards and exchange counters add their own spread and fees, so the price you get
@@ -485,8 +591,14 @@ export function Converter({ initial, currencies, onChange }: Props) {
 
       <CurrencyPicker
         open={picker !== null}
-        title={picker === 'from' ? 'Currency you convert from' : 'Currency you receive'}
-        selected={picker === 'from' ? from : to}
+        title={
+          picker === 'from'
+            ? 'Currency you convert from'
+            : picker === 'to'
+              ? 'Currency you receive'
+              : 'Add a currency to the slip'
+        }
+        selected={picker === 'from' ? from : picker === 'to' ? to : ''}
         onSelect={handlePick}
         onClose={() => setPicker(null)}
       />

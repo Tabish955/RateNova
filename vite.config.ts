@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /**
@@ -48,16 +48,26 @@ function insightsFunction(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), insightsFunction()],
-  server: {
-    host: '0.0.0.0',
-    port: 5173,
-    allowedHosts: true,
-  },
-  preview: {
-    host: '0.0.0.0',
-    port: 4173,
-    allowedHosts: true,
-  },
+export default defineConfig(({ mode }) => {
+  // Vite reads .env for the browser but not for server code, so the function's
+  // key is copied across here. Anything without the VITE_ prefix stays off the
+  // client bundle, so a key in .env never reaches a visitor.
+  const env = loadEnv(mode, process.cwd(), '')
+  for (const name of ['GROQ_API_KEY', 'GROQ_MODEL', 'GROQ_API_URL'] as const) {
+    if (env[name] && !process.env[name]) process.env[name] = env[name]
+  }
+
+  return {
+    plugins: [react(), insightsFunction()],
+    server: {
+      host: '0.0.0.0',
+      port: 5173,
+      allowedHosts: true,
+    },
+    preview: {
+      host: '0.0.0.0',
+      port: 4173,
+      allowedHosts: true,
+    },
+  }
 })

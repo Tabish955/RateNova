@@ -4,6 +4,14 @@ coverage
 .DS_Store
 *.local
 
+# Secrets never enter the repository: keys live in the environment
+.env
+.env.*
+!.env.example
+
+# Security audit notes stay local: they list weaknesses
+AUDIT.md
+
 # Agent instructions and vendored skills stay local, never in the repo
 .agents/
 AGENTS.md

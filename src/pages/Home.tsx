@@ -23,7 +23,7 @@ export function HomePage() {
   const [prefs, setPrefs] = useState<Prefs>(() => readPrefs())
   const [conversion, setConversion] = useState<ConversionValue>(() => initialConversion(params, readPrefs()))
 
-  useDocumentTitle(pageTitle('Currency Converter'), BRAND.description)
+  useDocumentTitle(pageTitle('Free Currency Converter'), BRAND.description)
 
   const rates = useRates(conversion.from)
   const saveTimer = useRef<number | null>(null)
