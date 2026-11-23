@@ -20,7 +20,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     try {
-      localStorage.setItem('rs.theme', theme)
+      localStorage.setItem('rn.theme', theme)
     } catch {
       // Storage can be blocked; the session still keeps the choice.
     }

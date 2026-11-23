@@ -3,24 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#F4F0E6" />
+    <meta name="theme-color" content="#F4F0E6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#12110D" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
-      content="Convert between 300+ currencies, crypto and metals at dated reference rates. No account, no markup, no invented live number."
+      content="Convert between currencies, digital assets and metals at reference rates published once a day. No account, no markup, no invented live number."
     />
-    <title>Rate Sheet: reference currency converter</title>
+    <title>ratenova · reference currency converter</title>
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Rate Sheet: reference currency converter" />
+    <meta property="og:title" content="ratenova · reference currency converter" />
+    <meta property="og:site_name" content="ratenova" />
+    <meta property="og:image" content="https://ratenova.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ratenova — every rate, dated and sourced" />
+    <meta property="og:url" content="https://ratenova.vercel.app/" />
     <meta
       property="og:description"
       content="Convert between currencies, crypto and metals at dated reference rates. No account, no markup, no invented live number."
     />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://ratenova.vercel.app/og.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('rs.theme')
+          var saved = localStorage.getItem('rn.theme')
           var theme = saved === 'light' || saved === 'dark' ? saved : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
           document.documentElement.dataset.theme = theme
         } catch (error) {

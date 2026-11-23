@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Converter, type ConversionValue } from '../components/Converter'
+import { CurrencyMark } from '../components/CurrencyMark'
 import { PairChart } from '../components/PairChart'
 import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -79,8 +80,12 @@ export function PairPage() {
   return (
     <>
       <section className="page-head pair-head">
-        <h1>
-          {from} to {to}
+        <h1 className="pair-title">
+          <CurrencyMark code={from} size="lg" />
+          <span>
+            {from} to {to}
+          </span>
+          <CurrencyMark code={to} size="lg" />
         </h1>
         <p className="page-lede">
           {sameCurrency

@@ -1,20 +1,12 @@
-export type CurrencyKind = 'fiat' | 'asset'
+import { unitKind, type UnitKind } from './units'
+
+export type CurrencyKind = UnitKind
 
 export type Currency = {
   code: string
   name: string
   kind: CurrencyKind
 }
-
-/**
- * ISO 4217 codes the API publishes. Anything outside this set is a digital asset
- * or a metal, which the picker labels as such instead of passing it off as a currency.
- */
-const FIAT_CODES = `AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES VND VUV WST XAF XCD XDR XOF XPF YER ZAR ZMW ZWG ZWL`.split(
-  ' ',
-)
-
-const FIAT = new Set(FIAT_CODES.map((code) => code.toLowerCase()))
 
 /** Ordered for the picker only; it is a convenience, not a ranking of importance. */
 export const POPULAR_CODES = [
@@ -26,7 +18,7 @@ export const POPULAR_CODES = [
 const POPULAR_RANK = new Map(POPULAR_CODES.map((code, index) => [code, index]))
 
 export function currencyKind(code: string): CurrencyKind {
-  return FIAT.has(code.toLowerCase()) ? 'fiat' : 'asset'
+  return unitKind(code)
 }
 
 export function buildCurrencyList(raw: Record<string, string>): Currency[] {

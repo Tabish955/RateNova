@@ -93,3 +93,12 @@ export function DirectionCaret({ direction, ...props }: SVGProps<SVGSVGElement> 
     </svg>
   )
 }
+
+/** The nova: four points, drawn small enough to sit beside a label. */
+export function SparkIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)} fill="currentColor" stroke="none" viewBox="0 0 16 16">
+      <path d="M8 1.4 9.6 6.4 14.6 8 9.6 9.6 8 14.6 6.4 9.6 1.4 8 6.4 6.4Z" />
+    </svg>
+  )
+}

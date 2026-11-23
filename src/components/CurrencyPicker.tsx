@@ -1,9 +1,26 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useCurrencies } from '../hooks/data'
 import { isPopular, sortByPopularity, type Currency } from '../lib/currencies'
+import { UNIT_TAG } from '../lib/units'
+import { CurrencyMark } from './CurrencyMark'
 import { CloseIcon } from './icons'
 
-type Filter = 'all' | 'fiat' | 'asset'
+type Filter = 'all' | 'fiat' | 'crypto' | 'metal' | 'unit'
+
+const FILTERS: ReadonlyArray<readonly [Filter, string]> = [
+  ['all', 'All'],
+  ['fiat', 'Currencies'],
+  ['crypto', 'Crypto'],
+  ['metal', 'Metals'],
+  ['unit', 'Units'],
+]
+
+const GROUP_TITLES: Record<Exclude<Filter, 'all'>, string> = {
+  fiat: 'Currencies',
+  crypto: 'Digital assets',
+  metal: 'Metals',
+  unit: 'Units of account',
+}
 
 type Props = {
   open: boolean
@@ -56,11 +73,8 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
 
   const groups = useMemo(() => {
     const list = (currencies ?? []).filter((currency) => matches(currency, query))
-    if (filter === 'fiat') {
-      return [{ title: 'Currencies', items: list.filter((currency) => currency.kind === 'fiat') }]
-    }
-    if (filter === 'asset') {
-      return [{ title: 'Crypto and metals', items: list.filter((currency) => currency.kind === 'asset') }]
+    if (filter !== 'all') {
+      return [{ title: GROUP_TITLES[filter], items: list.filter((currency) => currency.kind === filter) }]
     }
     const popular = sortByPopularity(list.filter((currency) => isPopular(currency.code)))
     const rest = list.filter((currency) => !isPopular(currency.code))
@@ -155,13 +169,7 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
           </div>
 
           <div className="picker-filters" role="group" aria-label="Filter the list">
-            {(
-              [
-                ['all', 'All'],
-                ['fiat', 'Currencies'],
-                ['asset', 'Crypto and metals'],
-              ] as const
-            ).map(([value, label]) => (
+            {FILTERS.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -217,9 +225,10 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
                         onFocus={() => setActiveCode(currency.code)}
                         onClick={() => choose(currency.code)}
                       >
+                        <CurrencyMark code={currency.code} size="md" />
                         <span className="picker-code">{currency.code}</span>
                         <span className="picker-name">{currency.name}</span>
-                        {currency.kind === 'asset' && <span className="picker-tag">Asset</span>}
+                        {UNIT_TAG[currency.kind] && <span className="picker-tag">{UNIT_TAG[currency.kind]}</span>}
                         {selected === currency.code && <span className="picker-selected">Selected</span>}
                       </button>
                     ))}

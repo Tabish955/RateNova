@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatAmount } from '../lib/format'
 import { nameFor, type Currency } from '../lib/currencies'
 import type { Status } from '../hooks/data'
+import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
 import { StarIcon } from './icons'
 
@@ -54,6 +55,7 @@ export function CompareList({
             const name = nameFor(currencies, code)
             return (
               <li key={code} className="compare-row">
+                <CurrencyMark code={code} size="sm" />
                 <span className="compare-code">{code}</span>
                 <span className="compare-name">{name ?? 'Currency'}</span>
                 <span className="compare-value num">

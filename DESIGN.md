@@ -1,6 +1,6 @@
-# Rate Sheet: design direction
+# ratenova: design direction
 
-Working title, kept in `src/lib/brand.ts` so it can be renamed in one line.
+The name, tagline and asset paths live in `src/lib/brand.ts`.
 
 Reading this as: a reference-rate tool for people sending, spending, or receiving money across borders, in a printed foreign-exchange desk style, dial ENERGY 2 / RHYTHM 3 / MOTION 2.
 
@@ -15,6 +15,49 @@ The market leaders (XE, OANDA, Wise) all sell something next: transfers, cards, 
 | ENERGY | 2 | Confident masthead and type, no shouting. One accent, used at the active control and links. |
 | RHYTHM | 3 | Hero is asymmetric (prose left, instrument right); the pair section is a wide chart beside a narrow list; the rate sheet is a dense full-width table; the method section is text only. No repeated section template. |
 | MOTION | 2 | 150 to 250ms transitions on state changes, a chart line that draws once, a 220ms count transition on the result. All disabled under `prefers-reduced-motion`. |
+
+## Identity
+
+The mark is the product's one metaphor: a rate tick rising into a nova. Three
+shapes, no more — an ink tile, a paper line with two bends, a four-point mint
+star where the line is heading.
+
+- **Tile, not a glyph.** A filled rounded square holds up at 16px (favicon, tab)
+  and at 64px (social card) without a second drawing.
+- **The star is the only mint in the identity.** On the site the mark is drawn in
+  theme tokens: ink tile and paper line in light mode, inverted in dark mode,
+  with the spark switching to deep green so it never disappears into a cream tile.
+- **Wordmark is the site's own typeface.** "ratenova" in Newsreader 500, tracking
+  -0.012em, lowercase. `public/logo.svg` carries it as outlines, so the lockup
+  never depends on a font being installed; the masthead sets it as live text for
+  crisp rendering and accessible selection.
+- **Files:** `mark.svg`, `mark-inverse.svg`, `logo.svg`, `logo-inverse.svg`,
+  `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`,
+  `icon-512.png`, `og.png`, `site.webmanifest`.
+
+## Marks in data
+
+- Every code carries a mark: flag for a currency, logo for a digital asset,
+  bullion bar for a metal, globe for a unit of account, monogram tile when
+  nothing is published.
+- Marks are sized to the type they sit beside: 18px in dense table rows, 24px in
+  the picker, 32px on the converter's currency control. Flags keep 4:3 and a
+  hairline ring; coin marks are cropped to a circle; metals and units are not.
+- All marks are local SVG. No third-party request, no broken image, no CDN
+  dependency in a data row.
+- Monochrome coin logos get a backdrop disc so they survive both themes.
+
+## The readout
+
+- Sits under the chart, left column, inside a hairline panel with a 3px accent
+  edge. It reads as a note clipped to the chart, not a card in a grid.
+- Type: the news serif at 1.04rem, 64ch measure. It is prose about numbers, so it
+  uses the prose face.
+- A tag states where the sentence came from: "From the rate file" or "Written by
+  the model". The numbers underneath are always computed from the file, never
+  from the model.
+- The arithmetic version appears immediately; a model answer replaces it when it
+  arrives. Nothing is blank, nothing spins in place.
 
 ## Palette
 
@@ -71,3 +114,7 @@ Two neutrals and one accent. Green is the banknote/settlement green; red exists 
 | Dated rate line under the converter | The date is the honest part of a reference rate, so it sits next to the result. |
 | Chart beside a compare list | Two different questions (trend, alternatives) get two different shapes, not two cards. |
 | Theme control is text, not an icon | A two-state label is unambiguous to screen readers and needs no icon set. |
+| Square tile mark, not a letterform | A letterform needs a second drawing at small sizes; a tile with a tick and a star holds at 16px. |
+| Flags as local SVG, not a flag CSS font | 180 files instead of 271 stylesheets, no icon-font text fallback, and only the visible rows request anything. |
+| Monogram fallback instead of a generic coin | A generic coin would claim an asset has a published logo. Initials are honest and stay legible. |
+| Readout shows arithmetic before prose | The page is useful the moment the chart resolves, whether or not a model is configured. |
