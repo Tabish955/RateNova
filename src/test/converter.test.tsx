@@ -83,6 +83,45 @@ describe('Converter', () => {
     expect(screen.getAllByText('1 g XAU = 8.8859 PKR').length).toBeGreaterThan(0)
   })
 
+  it('exports the slip as a PDF without leaving the browser', async () => {
+    const user = userEvent.setup()
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:slip')
+    const revokeObjectURL = vi.fn()
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+    await user.click(screen.getByRole('button', { name: /Export PDF/i }))
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const blob = createObjectURL.mock.calls[0][0]
+    expect(blob.type).toBe('application/pdf')
+    expect(blob.size).toBeGreaterThan(800)
+    expect(click).toHaveBeenCalledTimes(1)
+    const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement
+    expect(anchor.download).toMatch(/^ratenova-USD-PKR-\d{4}-\d{2}-\d{2}\.pdf$/)
+  })
+
+  it('adds and removes currencies on the slip', async () => {
+    const user = userEvent.setup()
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    await user.click(screen.getByRole('button', { name: '+ Add a currency' }))
+    const picker = await screen.findByRole('dialog', { name: 'Add a currency to the slip' })
+    await user.type(within(picker).getByLabelText('Search'), 'EUR')
+    await user.click(await within(picker).findByRole('button', { name: /EUR/ }))
+
+    const chip = await screen.findByRole('button', { name: 'Remove EUR from the slip' })
+    expect(chip).toBeInTheDocument()
+    expect(screen.getByText(/EUR · Euro/)).toBeInTheDocument()
+    expect(screen.getByText(/1 USD = 0.909029 EUR/)).toBeInTheDocument()
+
+    await user.click(chip)
+    expect(screen.queryByRole('button', { name: 'Remove EUR from the slip' })).not.toBeInTheDocument()
+  })
+
   it('offers a printable slip of the conversion', async () => {
     const user = userEvent.setup()
     const print = vi.fn()

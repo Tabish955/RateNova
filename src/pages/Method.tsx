@@ -2,7 +2,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { pageTitle } from '../lib/brand'
 
 export function MethodPage() {
-  useDocumentTitle(pageTitle('Method and Limits'), 'How the rates are read, what they mean, and what this site does with your browser.')
+  useDocumentTitle(pageTitle('How Every Rate Is Read'), 'How the rates are read, what they mean, and what this site does with your browser.')
 
   return (
     <article className="prose">

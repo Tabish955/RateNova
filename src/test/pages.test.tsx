@@ -21,7 +21,7 @@ describe('Pages', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Know the rate before you move the money/i })).toBeInTheDocument()
     expect(await screen.findByDisplayValue('276.38')).toBeInTheDocument()
     expect(screen.getByDisplayValue('1.00')).toBeInTheDocument()
-    expect(document.title).toBe('Currency Converter | Ratenova')
+    expect(document.title).toBe('Rate Nova | Free Currency Converter')
   })
 
   it('navigates to the rates page and the method', async () => {
@@ -35,7 +35,7 @@ describe('Pages', () => {
 
     await user.click(within(nav).getByRole('link', { name: 'Method' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Method and limits' })).toBeInTheDocument()
-    expect(document.title).toBe('Method and Limits | Ratenova')
+    expect(document.title).toBe('Rate Nova | How Every Rate Is Read')
   })
 
   it('writes a readout under the chart from the published window', async () => {

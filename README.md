@@ -16,7 +16,7 @@ Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart 
 - **Amount steppers.** The converter opens at 1 unit. Hovering the amount field reveals up and down arrows that move the figure by a step that scales with it (1 by 1, 250 by 10, 27,000 by 100); ArrowUp and ArrowDown do the same from the keypad, Shift for ten steps.
 - **Command palette.** Press `⌘K` (or `/`) anywhere to search a code, a name, a pair or a page. Arrow keys move, Enter opens.
 - **Since your last visit.** Each pair remembers the rate this browser last saw it at, and the converter states how far it has moved since. A live ticker cannot tell you what changed while you were away.
-- **Print a slip.** One action prints a reference slip of the conversion: pair, amounts, rate, the publication date, and the caveat that a provider adds its own spread.
+- **Print or export a slip.** One action prints a reference slip of the conversion: pair, amounts, rate, the publication date, and the caveat that a bank adds its own spread. A second action saves the same slip as a PDF, and up to six more currencies can be added to it first — each with its own rate and converted amount.
 - **Every code carries its mark.** 202 currencies show their country's flag, 123 digital assets show the coin logo, the four metals show a bullion mark, and units of account show a globe. Codes the API adds later fall back to a monogram tile instead of a broken image. All marks are local SVG files, so a row never waits on a third party.
 - **AI insights.** Under the chart, the published window is described in two or three sentences: change, range, average daily move. The panel asks again on every load, every pair change and every range change, and has its own Regenerate control. The arithmetic version is computed from the daily files and is on screen from the first render; when a model key is configured, the same facts come back as prose and the tag says so.
 - **A rate sheet, not cards.** Sortable columns, CSV download, pinned comparisons, and a search that understands codes and names.
@@ -30,7 +30,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 60 tests: parsing, marks, converter, table, chart, insights, brief, palette, routing, theme
+npm test           # 69 tests: parsing, marks, converter, table, chart, insights, brief, palette, routing, theme
 ```
 
 `npm run dev` serves `api/insights.ts` through a small Vite middleware, so the readout can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
@@ -50,11 +50,16 @@ The interface does not name the upstream project: the method page, footer and co
 1. asks Groq (`llama-3.3-70b-versatile`) for two sentences built only from those numbers, or
 2. returns the arithmetic readout when no key is set, or when the answer is rejected.
 
-**Where the key goes.** Open `api/insights.ts`: the first constant under the header comment is `GROQ_KEY_PASTED`. Paste the key between its quotes and the endpoint uses it — locally in `npm run dev` and on Vercel. The file is a serverless function, so it is never bundled into the page and the key never reaches a browser. On Vercel the variable `GROQ_API_KEY` is used instead when the constant is left empty; that is the safer place for a key in a repository others can read.
+**Where the key goes.** The key is only ever an environment variable; no key is written into the repository, so nothing secret can be committed, pushed or copied out.
+
+- Local: copy `.env.example` to `.env` and set `GROQ_API_KEY`. Vite hands server code its environment, and only names without the `VITE_` prefix stay off the client bundle.
+- Vercel: **Settings → Environment Variables** → `GROQ_API_KEY`, for Production and Preview, then redeploy.
+
+The endpoint is a serverless function, so the key never reaches a browser. `GET /api/insights` reports whether one is configured without revealing it.
 
 | Variable | Purpose |
 |---|---|
-| `GROQ_API_KEY` | The same Groq key, read at runtime instead of from the source |
+| `GROQ_API_KEY` | The Groq key. Set it here and nowhere else. |
 | `GROQ_MODEL` | Override `llama-3.3-70b-versatile` |
 | `GROQ_API_URL` | Point at a different OpenAI-compatible chat-completions endpoint |
 
@@ -119,7 +124,7 @@ Country flags are public-domain artwork from [flag-icons](https://github.com/lip
 1. Merge the working branch into `main` (production deploys from `main`).
 2. In Vercel, choose **Add New > Project** and import `Tabish955/CurrencyConverter`.
 3. Keep the root directory empty, framework preset **Vite**, and confirm install `npm ci`, build `npm run build`, output `dist`.
-4. Optional: add `GROQ_API_KEY` under **Settings > Environment Variables** (Production and Preview) to turn on written readouts — or paste the key into `api/insights.ts` before deploying.
+4. Optional: add `GROQ_API_KEY` under **Settings > Environment Variables** (Production and Preview) to turn on written readouts. No key belongs in the code.
 5. Deploy. Every later push to `main` redeploys, and every other branch gets its own preview URL.
 
 Other static hosts work the same way, as long as they rewrite unknown paths to `index.html` (and the readout falls back to arithmetic without the function).

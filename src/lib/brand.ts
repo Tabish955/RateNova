@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'ratenova',
   /** Title case, for browser tabs and social cards. The wordmark stays lowercase. */
-  title: 'Ratenova',
+  title: 'Rate Nova',
   wordmark: 'ratenova',
   tagline: 'Daily reference rates, stated with their date.',
   description:
@@ -15,7 +15,10 @@ export const BRAND = {
   },
 } as const
 
-/** "Page | Ratenova" is the only title pattern the site uses. */
-export function pageTitle(page: string): string {
-  return `${page} | ${BRAND.title}`
+/**
+ * "Rate Nova | Free Currency Converter" is the only title pattern the site uses:
+ * the name first, then the sentence a stranger would search for.
+ */
+export function pageTitle(line: string): string {
+  return `${BRAND.title} | ${line}`
 }

@@ -18,7 +18,7 @@ export function RatesPage() {
   const count = rates.snapshot ? Object.keys(rates.snapshot.rates).length : 0
 
   useDocumentTitle(
-    pageTitle(`Exchange Rates for 1 ${base}`),
+    pageTitle(`Every Rate for 1 ${base}, Stated With Its Date`),
     `Reference rates for every listed code against ${base}${
       date ? `, dated ${formatDateLong(date)}` : ''
     }. Sort, search and download the full sheet.`,

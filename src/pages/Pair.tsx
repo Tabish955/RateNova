@@ -38,7 +38,7 @@ export function PairPage() {
   const sameCurrency = from === to
 
   useDocumentTitle(
-    invalid ? pageTitle('Pair Not Found') : pageTitle(`${from} to ${to} Exchange Rate`),
+    invalid ? pageTitle('That Pair Is Not on the List') : pageTitle(`${from} to ${to} Exchange Rate, Dated Daily`),
     invalid
       ? 'That currency pair is not in the list.'
       : `Reference rate for ${from} to ${to}${rates.snapshot?.date ? `, dated ${formatDateLong(rates.snapshot.date)}` : ''}.`,
