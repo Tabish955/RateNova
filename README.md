@@ -16,6 +16,7 @@ Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart 
 - **Amount steppers.** The converter opens at 1 unit. Hovering the amount field reveals up and down arrows that move the figure by a step that scales with it (1 by 1, 250 by 10, 27,000 by 100); ArrowUp and ArrowDown do the same from the keypad, Shift for ten steps.
 - **Command palette.** Press `⌘K` (or `/`) anywhere to search a code, a name, a pair or a page. Arrow keys move, Enter opens.
 - **Since your last visit.** Each pair remembers the rate this browser last saw it at, and the converter states how far it has moved since. A live ticker cannot tell you what changed while you were away.
+- **Say what it stores.** A privacy page linked in the footer states the local storage keys, what a request carries, and the only thing that reaches the AI service.
 - **Print or export a slip.** One action prints a reference slip of the conversion: pair, amounts, rate, the publication date, and the caveat that a bank adds its own spread. A second action saves the same slip as a PDF, and up to six more currencies can be added to it first — each with its own rate and converted amount.
 - **Every code carries its mark.** 202 currencies show their country's flag, 123 digital assets show the coin logo, the four metals show a bullion mark, and units of account show a globe. Codes the API adds later fall back to a monogram tile instead of a broken image. All marks are local SVG files, so a row never waits on a third party.
 - **AI insights.** Under the chart, the published window is described in two or three sentences: change, range, average daily move. The panel asks again on every load, every pair change and every range change, and has its own Regenerate control. The arithmetic version is computed from the daily files and is on screen from the first render; when a model key is configured, the same facts come back as prose and the tag says so.
@@ -30,7 +31,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 69 tests: parsing, marks, converter, table, chart, insights, brief, palette, routing, theme
+npm test           # 81 tests: parsing, marks, converter, table, chart, insights, brief, palette, routing, theme
 ```
 
 `npm run dev` serves `api/insights.ts` through a small Vite middleware, so the readout can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
@@ -67,7 +68,9 @@ The endpoint is a serverless function, so the key never reaches a browser. `GET 
 
 The function never returns a failure to the page: if the model is missing, rate-limited, slow (12 s) or off-topic, the response carries the computed readout with `source: 'local'` and a short `reason`. Answers are held server-side for ten minutes per pair, window and latest rate, and a request marked `fresh` (the Regenerate control) skips that cache. Nothing is cached in the browser, so a reload always asks again.
 
-`GET /api/insights` reports `{ provider, model, configured }` so a deployment can be checked without spending a token.
+**Limits.** The endpoint answers at most 8 requests a minute and 150 a day per address, before it looks at the body, so malformed traffic is capped too. A refused caller gets `429` with `Retry-After`, and the panel quietly prints the computed readout instead. Point dates must be real `YYYY-MM-DD` calendar days, and a window carries at most 120 points. The counters live in the running instance's memory — Vercel may run several and recycle them, so this is a first line rather than a guarantee; the durable stop is a spending cap on the model key.
+
+`GET /api/insights` answers `{ configured: true | false }` so a deployment can be checked without spending a token, and without naming the model to a stranger.
 
 ## Data flow
 
@@ -117,7 +120,7 @@ Country flags are public-domain artwork from [flag-icons](https://github.com/lip
 
 - framework `vite`, install `npm ci`, build `npm run build`, output `dist`
 - a rewrite of every unknown path to `index.html`, so `/rates`, `/method` and `/convert/usd-to-pkr` work on a hard load or a shared link
-- one year of immutable caching for hashed files in `/assets`, plus `nosniff` and a referrer policy
+- one year of immutable caching for hashed files in `/assets`, plus `nosniff`, a referrer policy, `X-Frame-Options: DENY`, a `Permissions-Policy` that turns off camera, microphone, location, payment and USB, and a `Content-Security-Policy-Report-Only` policy that names the two rate hosts in `connect-src` (start in report-only, tighten once it is quiet)
 
 `api/` is picked up as serverless functions automatically.
 

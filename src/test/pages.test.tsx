@@ -38,6 +38,15 @@ describe('Pages', () => {
     expect(document.title).toBe('Rate Nova | How Every Rate Is Read')
   })
 
+  it('publishes what it stores and sends', async () => {
+    renderAt('/privacy')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy and data' })).toBeInTheDocument()
+    expect(document.title).toBe('Rate Nova | Privacy and Data')
+    expect(screen.getByText(/No analytics, no advertising/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /method page/i })).toHaveAttribute('href', '/method')
+  })
+
   it('writes a readout under the chart from the published window', async () => {
     renderAt('/')
 

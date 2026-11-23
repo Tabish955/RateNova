@@ -18,7 +18,8 @@ export function Footer() {
           <p className="label">Pages</p>
           <Link to="/">Convert</Link>
           <Link to="/rates">Rates</Link>
-          <Link to="/method">Method and sources</Link>
+          <Link to="/method">Method and limits</Link>
+          <Link to="/privacy">Privacy and data</Link>
         </nav>
 
         <div className="footer-source">
@@ -26,7 +27,7 @@ export function Footer() {
           <Link to="/method">One reference rate a day</Link>
           <p className="footer-small">
             Refreshed whenever you open the site. Your pair and pinned codes are stored on this device. No account, no
-            analytics.
+            analytics. <Link to="/privacy">What that means</Link>.
           </p>
         </div>
       </div>

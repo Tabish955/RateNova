@@ -17,6 +17,7 @@ const PAGES: PageResult[] = [
   { kind: 'page', id: 'page-convert', title: 'Convert', hint: 'The converter', path: '/' },
   { kind: 'page', id: 'page-rates', title: 'Rates', hint: 'Every code in the sheet', path: '/rates' },
   { kind: 'page', id: 'page-method', title: 'Method', hint: 'How the numbers are read', path: '/method' },
+  { kind: 'page', id: 'page-privacy', title: 'Privacy', hint: 'What this site stores and sends', path: '/privacy' },
 ]
 
 /**

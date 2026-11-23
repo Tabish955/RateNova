@@ -6,6 +6,7 @@ import { RatesPage } from './pages/Rates'
 import { PairPage } from './pages/Pair'
 import { MethodPage } from './pages/Method'
 import { NotFoundPage } from './pages/NotFound'
+import { PrivacyPage } from './pages/Privacy'
 import { ThemeProvider } from './theme'
 
 function ScrollToTop() {
@@ -31,6 +32,7 @@ export function App() {
             <Route path="/rates" element={<RatesPage />} />
             <Route path="/convert/:pair" element={<PairPage />} />
             <Route path="/method" element={<MethodPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Layout>

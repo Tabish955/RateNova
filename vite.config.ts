@@ -36,7 +36,7 @@ function insightsFunction(): Plugin {
                 res.end(JSON.stringify(body))
               },
             }
-            await handler({ method: req.method, body: raw }, response)
+            await handler({ method: req.method, body: raw, headers: req.headers }, response)
           } catch (error) {
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')

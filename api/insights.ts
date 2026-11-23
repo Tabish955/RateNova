@@ -1,5 +1,6 @@
 import { insightStats, localInsight, type InsightStats, type SeriesPoint } from '../src/lib/insight-core'
-import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, windowFacts } from '../src/lib/insight-prompt'
+import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem } from '../src/lib/insight-prompt'
+import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/insight-guard'
 
 /**
  * The AI insights endpoint.
@@ -26,7 +27,11 @@ const TIMEOUT = 12000
 const CACHE_TTL = 10 * 60 * 1000
 const CACHE_LIMIT = 300
 
-type ApiRequest = { method?: string; body?: unknown }
+type ApiRequest = {
+  method?: string
+  body?: unknown
+  headers?: Record<string, string | string[] | undefined>
+}
 type ApiResponse = {
   status(code: number): ApiResponse
   setHeader(name: string, value: string): void
@@ -70,14 +75,15 @@ function parseBody(raw: unknown): Payload | null {
   const points = Array.isArray(candidate.points) ? candidate.points : null
 
   if (!CODE.test(base) || !CODE.test(target) || !points) return null
-  if (points.length < 2 || points.length > 400) return null
+  if (points.length < 2 || points.length > MAX_POINTS) return null
 
   const clean: SeriesPoint[] = []
   for (const point of points) {
     if (!point || typeof point !== 'object') return null
     const { date, rate } = point as Record<string, unknown>
-    if (typeof date !== 'string' || date.length < 4 || date.length > 20) return null
+    if (typeof date !== 'string' || !isCalendarDate(date)) return null
     if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return null
+    if (rate > 1e12) return null
     clean.push({ date, rate })
   }
 
@@ -147,19 +153,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
 
-  // A quick way to check a deployment without spending a token.
+  // A deployment can be checked without spending a token, and without telling a
+  // stranger which model or account sits behind the panel.
   if (req.method === 'GET') {
-    res.status(200).json({
-      provider: 'groq',
-      model: MODEL,
-      configured: KEY.length > 0,
-      hint: KEY.length > 0 ? 'POST a pair and its points.' : 'Set GROQ_API_KEY in the environment.',
-    })
+    res.status(200).json({ configured: KEY.length > 0 })
     return
   }
 
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Use POST with a pair and its daily points.' })
+    return
+  }
+
+  // Limits come before any work: a rejected caller costs nothing but a header.
+  const caller = clientKey(req.headers ?? {})
+  const quota = takeToken(caller)
+  if (!quota.ok) {
+    res.setHeader('Retry-After', String(quota.retryAfter))
+    res.status(429).json({ error: 'Too many insights requested. Try again later.' })
     return
   }
 
@@ -176,7 +187,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const local = localInsight(stats, payload.base, payload.target, formatForNote)
-  const facts = windowFacts(payload.points, stats)
   const context = { base: payload.base, target: payload.target }
 
   if (!KEY) {
@@ -201,7 +211,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const problem = insightProblem(first.text, context)
   if (!problem) {
     remember(key, first.text)
-    res.status(200).json({ text: first.text, source: 'ai', focus: facts.headline })
+    res.status(200).json({ text: first.text, source: 'ai' })
     return
   }
 
@@ -209,7 +219,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const second = await askGroq(retry.system, `${brief.user}\n\n${retry.user}`)
   if (second.ok && !insightProblem(second.text, context)) {
     remember(key, second.text)
-    res.status(200).json({ text: second.text, source: 'ai', focus: facts.headline })
+    res.status(200).json({ text: second.text, source: 'ai' })
     return
   }
 
