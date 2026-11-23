@@ -326,6 +326,7 @@ a:active {
   display: flex;
   align-items: stretch;
   min-height: 54px;
+  min-width: 0;
 }
 
 .ticker-stamp {
@@ -339,6 +340,7 @@ a:active {
 .ticker-list {
   display: flex;
   flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
