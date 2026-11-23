@@ -66,7 +66,10 @@ export function InsightPanel({ from, to, range, points }: Props) {
           <SparkIcon /> AI insights
         </h3>
         <div className="readout-tools">
-          <span className={`readout-tag readout-tag-${source}`}>
+          <span
+            className={`readout-tag readout-tag-${source}`}
+            title={insight?.reason ?? (source === 'ai' ? 'Written by the model from this window of rates.' : undefined)}
+          >
             {source === 'ai' ? 'Written for this pair' : 'Computed from the window'}
           </span>
           <button

@@ -1,8 +1,55 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
+/**
+ * Runs `api/insights.ts` during `npm run dev`.
+ *
+ * Vite has no serverless layer, so without this the panel would only ever show
+ * the arithmetic readout locally. The function is loaded through Vite's own SSR
+ * module graph, so a key pasted into `api/insights.ts` (or exported as
+ * GROQ_API_KEY) is exercised exactly as it will be on Vercel — and editing the
+ * function reloads it on the next request.
+ */
+function insightsFunction(): Plugin {
+  return {
+    name: 'insights-function',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/api/insights', (req, res) => {
+        const chunks: Uint8Array[] = []
+        req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
+        req.on('end', async () => {
+          const raw = Buffer.concat(chunks).toString('utf8')
+          try {
+            const module = await server.ssrLoadModule('/api/insights.ts')
+            const handler = module.default as (request: unknown, response: unknown) => Promise<void>
+            const response = {
+              status(code: number) {
+                res.statusCode = code
+                return response
+              },
+              setHeader(name: string, value: string) {
+                res.setHeader(name, value)
+              },
+              json(body: unknown) {
+                if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json')
+                res.end(JSON.stringify(body))
+              },
+            }
+            await handler({ method: req.method, body: raw }, response)
+          } catch (error) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'The function threw.' }))
+          }
+        })
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), insightsFunction()],
   server: {
     host: '0.0.0.0',
     port: 5173,
