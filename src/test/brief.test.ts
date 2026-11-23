@@ -21,7 +21,7 @@ const FLAT = [
 ]
 
 const GOOD =
-  'USD/PKR climbed 1.27% over the window to 278.4, finishing 94% of the way up a range that ran from 274.9 to 277.1. ' +
+  'At 278.4, USD/PKR sits 94% of the way up a window whose low was 274.9 and whose high was 277.1. ' +
   'A conversion made today lands close to the highest rate of the past week.'
 
 describe('window facts', () => {
@@ -32,13 +32,14 @@ describe('window facts', () => {
     expect(facts.streak.direction).toBe('up')
     expect(facts.streak.days).toBeGreaterThanOrEqual(1)
     expect(facts.biggestMove?.date).toBe('2026-11-20')
-    expect(facts.headline).toContain('near the top')
+    expect(facts.upDays).toBeGreaterThan(0)
   })
 
   it('notices a flat window instead of inventing movement', () => {
     const stats = insightStats(FLAT)!
     const facts = windowFacts(FLAT, stats)
-    expect(facts.headline).toContain('barely moved')
+    expect(Math.abs(stats.change)).toBeLessThan(0.15)
+    expect(stats.dailyMove).toBeLessThan(0.15)
     expect(Math.abs(facts.recent.change)).toBeLessThan(0.05)
   })
 
@@ -61,9 +62,32 @@ describe('the brief', () => {
     expect(user).toContain('274.9')
     expect(user).toContain('278.4')
     expect(user).toContain('Change across the window: +1.27%')
-    expect(user).toContain('Most distinctive feature')
+    expect(user).toContain('Opening rate:')
+    expect(user).toContain('Latest sits')
     expect(system).toContain('at least two figures')
-    expect(system).toContain('35 to 65 words')
+    expect(system).toContain('Do not open with the overall percentage change')
+  })
+
+  it('asks for a different shape every time the variant moves', () => {
+    const stats = insightStats(RISING)!
+    const shapes = [0, 1, 2, 3, 4, 5, 6, 7].map(
+      (variant) =>
+        buildPrompt({ base: 'USD', target: 'PKR', range: '7D', points: RISING, stats, variant }).system,
+    )
+
+    expect(new Set(shapes).size).toBeGreaterThan(4)
+    expect(shapes[0]).not.toBe(shapes[1])
+    expect(shapes.join(' ')).toContain('shape called')
+  })
+
+  it('only offers an angle the window can support', () => {
+    const stats = insightStats(FLAT)!
+    const prompts = [0, 1, 2, 3, 4, 5, 6, 7].map(
+      (variant) => buildPrompt({ base: 'USD', target: 'PKR', range: '7D', points: FLAT, stats, variant }).user,
+    )
+    // A flat window has no run of days and no recent change worth a whole readout.
+    expect(prompts.join(' ')).not.toContain('"streak"')
+    expect(prompts.join(' ')).not.toContain('"recent"')
   })
 
   it('forbids the boilerplate a readout must never contain', () => {
@@ -92,6 +116,13 @@ describe('the gate on the model answer', () => {
       'The Pakistani rupee slipped against the dollar, moving from 274.9 to 278.4 across the window. ' +
       'Converting today lands near the top of that range.'
     expect(insightProblem(text, { base: 'USD', target: 'PKR', targetName: 'Pakistani Rupee' })).toBeNull()
+  })
+
+  it('rejects the stock change sentence as an opener', () => {
+    const text =
+      'USD/PKR climbed 1.27% over the window to 278.4, finishing 94% of the way up a range that ran from 274.9 to 277.1. ' +
+      'A conversion made today lands close to the highest rate of the past week.'
+    expect(insightProblem(text, context)).toContain('stock percentage-change sentence')
   })
 
   it('rejects an answer about something else', () => {

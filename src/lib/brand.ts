@@ -4,6 +4,8 @@ export const BRAND = {
   title: 'Rate Nova',
   wordmark: 'ratenova',
   tagline: 'Daily reference rates, stated with their date.',
+  /** Where the site lives, for copied text and printed slips. */
+  site: 'ratenova.vercel.app',
   description:
     'Convert between currencies, digital assets and metals at dated daily reference rates. No account, no markup, no invented live number.',
   assets: {

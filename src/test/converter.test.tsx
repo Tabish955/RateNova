@@ -190,6 +190,27 @@ describe('Converter', () => {
     expect(screen.queryByRole('dialog', { name: 'Add a pair: first currency' })).not.toBeInTheDocument()
   })
 
+  it('copies the result as a message that carries its own context', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn(async (_text: string) => undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    await user.click(screen.getByRole('button', { name: /Copy result/i }))
+    expect(writeText).toHaveBeenCalledTimes(1)
+
+    const copied = writeText.mock.calls[0][0]
+    expect(copied.split('\n')[0]).toBe('💱 USD 🇺🇸 100.00 → PKR 🇵🇰 27,638.23')
+    expect(copied).toContain('1 USD = 276.382 PKR')
+    expect(copied).toContain('Reference rate, 23 Nov 2026 · not a quote')
+    expect(copied).toContain('ratenova.vercel.app')
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
+
+    vi.unstubAllGlobals()
+  })
+
   it('offers a printable slip of the conversion', async () => {
     const user = userEvent.setup()
     const print = vi.fn()
