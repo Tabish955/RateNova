@@ -102,3 +102,20 @@ export function SparkIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+export function PrinterIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4.5 6.5h7v2h-7zM3 8.5h10v4H3zM5.5 12.5v2h5v-2" />
+    </svg>
+  )
+}
+
+export function SearchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="7" cy="7" r="4.2" />
+      <path d="M10.2 10.2 14 14" />
+    </svg>
+  )
+}

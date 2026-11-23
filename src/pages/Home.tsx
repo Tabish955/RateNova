@@ -13,7 +13,7 @@ function initialConversion(params: URLSearchParams, prefs: Prefs): ConversionVal
   const from = (params.get('from') ?? prefs.from).toUpperCase()
   const to = (params.get('to') ?? prefs.to).toUpperCase()
   const rawAmount = Number(params.get('amount'))
-  const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 100
+  const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 1
   return { from, to, amount }
 }
 
@@ -152,10 +152,10 @@ export function HomePage() {
 
       <section className="section method-strip" aria-labelledby="home-method-title">
         <div className="method-strip-copy">
-          <h2 id="home-method-title">Where these numbers come from</h2>
+          <h2 id="home-method-title">How these numbers are read</h2>
           <p>
-            The rates are read from a free daily file published by the currency-api project. This site looks up one
-            pair at a time, adds nothing, and states the date the file carries.
+            One reference file a day, read as it is. This site looks up a single pair at a time, adds nothing, blends
+            no providers, and prints the date the file carries.
           </p>
           <Link to="/method" className="text-link">
             Read the method and its limits
@@ -163,12 +163,8 @@ export function HomePage() {
         </div>
         <dl className="method-facts">
           <div>
-            <dt>Source</dt>
-            <dd>
-              <a href={BRAND.source.url} target="_blank" rel="noreferrer">
-                {BRAND.source.label}
-              </a>
-            </dd>
+            <dt>Reading</dt>
+            <dd>One lookup per conversion. No blending of providers, no interpolation, no smoothing.</dd>
           </div>
           <div>
             <dt>Cadence</dt>

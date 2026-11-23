@@ -2,6 +2,8 @@ import { NavLink } from 'react-router-dom'
 import { BRAND } from '../lib/brand'
 import { useTheme } from '../theme'
 import { Logo } from './Logo'
+import { PALETTE_EVENT } from './CommandPalette'
+import { SearchIcon } from './icons'
 
 export function Masthead() {
   const { theme, setTheme } = useTheme()
@@ -24,6 +26,17 @@ export function Masthead() {
             Method
           </NavLink>
         </nav>
+
+        <button
+          type="button"
+          className="search-trigger"
+          onClick={() => window.dispatchEvent(new Event(PALETTE_EVENT))}
+          aria-label="Search codes and pages, Command or Control K"
+        >
+          <SearchIcon />
+          <span className="search-trigger-label">Search</span>
+          <kbd className="search-trigger-key">⌘K</kbd>
+        </button>
 
         <div className="theme-switch" role="group" aria-label="Theme">
           <button

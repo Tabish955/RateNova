@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRates } from '../hooks/data'
 import { nameFor, type Currency } from '../lib/currencies'
 import {
@@ -12,7 +12,9 @@ import {
 import { BRAND } from '../lib/brand'
 import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
-import { ChevronDown, CopyIcon, RefreshIcon, SwapIcon } from './icons'
+import { ChevronDown, CopyIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
+import { LogoMark } from './Logo'
+import { useReturnRate } from '../hooks/useReturnRate'
 
 export type ConversionValue = { from: string; to: string; amount: number }
 
@@ -47,6 +49,15 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * How much one press of a stepper moves the amount. It scales with the figure,
+ * so 1 becomes 2 but 27,638 moves by a hundred, the way a rate desk would nudge it.
+ */
+export function stepperSize(value: number): number {
+  const magnitude = Math.abs(value) || 1
+  return Math.max(1, 10 ** Math.max(0, Math.floor(Math.log10(magnitude)) - 1))
+}
+
 export function Converter({ initial, currencies, onChange }: Props) {
   const [from, setFrom] = useState(initial.from.toUpperCase())
   const [to, setTo] = useState(initial.to.toUpperCase())
@@ -71,6 +82,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
 
   const fromName = nameFor(currencies, from)
   const toName = nameFor(currencies, to)
+  const returnRate = useReturnRate(from, to, rate, rates.snapshot?.date ?? null)
 
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
@@ -118,6 +130,30 @@ export function Converter({ initial, currencies, onChange }: Props) {
     setCopyState('idle')
   }
 
+  const nudge = (side: 'from' | 'to', direction: 1 | -1, multiplier = 1) => {
+    if (side === 'from') {
+      const current = (source === 'from' ? fromValue : amountInFrom) ?? 0
+      const next = Math.max(0, current + direction * stepperSize(current) * multiplier)
+      setSource('from')
+      setFromRaw(formatAmount(next, from))
+      setToRaw('')
+    } else {
+      const current = (source === 'to' ? toValue : rate && fromValue != null ? fromValue * rate : null) ?? 0
+      const next = Math.max(0, current + direction * stepperSize(current) * multiplier)
+      setSource('to')
+      setToRaw(formatAmount(next, to))
+    }
+    setCopyState('idle')
+  }
+
+  const handleAmountKeyDown =
+    (side: 'from' | 'to') =>
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      event.preventDefault()
+      nudge(side, event.key === 'ArrowUp' ? 1 : -1, event.shiftKey ? 10 : 1)
+    }
+
   const handlePick = (code: string) => {
     if (picker === 'from') {
       if (source === 'from') {
@@ -155,20 +191,41 @@ export function Converter({ initial, currencies, onChange }: Props) {
           <span className="field-hint">Either side can be edited</span>
         </div>
         <div className="amount-row">
-          <input
-            id="convert-from-amount"
-            className="amount-input"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            spellCheck={false}
-            value={fromDisplay}
-            onChange={(event) => handleFromChange(event.target.value)}
-            onBlur={() => {
-              if (source === 'from' && fromValue != null) setFromRaw(formatAmount(fromValue, from))
-            }}
-            onFocus={() => setSource('from')}
-          />
+          <div className="amount-field">
+            <input
+              id="convert-from-amount"
+              className="amount-input"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              value={fromDisplay}
+              onChange={(event) => handleFromChange(event.target.value)}
+              onKeyDown={handleAmountKeyDown('from')}
+              onBlur={() => {
+                if (source === 'from' && fromValue != null) setFromRaw(formatAmount(fromValue, from))
+              }}
+              onFocus={() => setSource('from')}
+            />
+            <span className="stepper">
+              <button
+                type="button"
+                className="stepper-btn"
+                aria-label={`Increase the ${from} amount`}
+                onClick={() => nudge('from', 1)}
+              >
+                <ChevronDown className="stepper-up" />
+              </button>
+              <button
+                type="button"
+                className="stepper-btn"
+                aria-label={`Decrease the ${from} amount`}
+                onClick={() => nudge('from', -1)}
+              >
+                <ChevronDown />
+              </button>
+            </span>
+          </div>
           <button
             type="button"
             className="ccy-trigger"
@@ -200,20 +257,41 @@ export function Converter({ initial, currencies, onChange }: Props) {
           </span>
         </div>
         <div className="amount-row">
-          <input
-            id="convert-to-amount"
-            className="amount-input"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            spellCheck={false}
-            value={toDisplay}
-            onChange={(event) => handleToChange(event.target.value)}
-            onBlur={() => {
-              if (source === 'to' && toValue != null) setToRaw(formatAmount(toValue, to))
-            }}
-            onFocus={() => setSource('to')}
-          />
+          <div className="amount-field">
+            <input
+              id="convert-to-amount"
+              className="amount-input"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              value={toDisplay}
+              onChange={(event) => handleToChange(event.target.value)}
+              onKeyDown={handleAmountKeyDown('to')}
+              onBlur={() => {
+                if (source === 'to' && toValue != null) setToRaw(formatAmount(toValue, to))
+              }}
+              onFocus={() => setSource('to')}
+            />
+            <span className="stepper">
+              <button
+                type="button"
+                className="stepper-btn"
+                aria-label={`Increase the ${to} amount`}
+                onClick={() => nudge('to', 1)}
+              >
+                <ChevronDown className="stepper-up" />
+              </button>
+              <button
+                type="button"
+                className="stepper-btn"
+                aria-label={`Decrease the ${to} amount`}
+                onClick={() => nudge('to', -1)}
+              >
+                <ChevronDown />
+              </button>
+            </span>
+          </div>
           <button
             type="button"
             className="ccy-trigger"
@@ -264,6 +342,13 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <span className="rate-date">Reference rate for {formatDateLong(rates.snapshot.date)}</span>
           )}
 
+          {returnRate && Math.abs(returnRate.delta) >= 0.01 && (
+            <span className={`rate-return rate-return-${returnRate.delta > 0 ? 'up' : 'down'}`}>
+              {returnRate.delta > 0 ? '+' : ''}
+              {returnRate.delta.toFixed(2)}% since your last visit
+            </span>
+          )}
+
           {rates.stale && rates.snapshot && (
             <span className="rate-flag">
               Stored copy from {formatDateTimeLocal(rates.snapshot.fetchedAt)}
@@ -276,6 +361,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <RefreshIcon className={loading ? 'spin' : undefined} />
             <span>{loading ? 'Refreshing' : 'Refresh'}</span>
           </button>
+          <button type="button" className="btn-quiet btn-compact" onClick={() => window.print()} disabled={!rateLabel}>
+            <PrinterIcon />
+            <span>Print slip</span>
+          </button>
           <button type="button" className="btn-quiet btn-compact" onClick={handleCopy} disabled={!canCopy}>
             <CopyIcon />
             <span aria-live="polite">
@@ -286,12 +375,51 @@ export function Converter({ initial, currencies, onChange }: Props) {
       </div>
 
       <p className="desk-note">
-        Reference rates, published once a day by{' '}
-        <a href={BRAND.source.url} target="_blank" rel="noreferrer">
-          {BRAND.source.label}
-        </a>
-        . A bank, card or exchange counter sets its own price, and fees are not part of this number.
+        A reference rate, published once a day and dated with the file behind it. A bank, card or exchange counter
+        sets its own price, and fees are not part of this number.
       </p>
+
+      <div className="print-slip" aria-hidden="true">
+        <div className="slip-head">
+          <LogoMark size={26} />
+          <span className="slip-word">{BRAND.wordmark}</span>
+          <span className="slip-kind">Reference conversion</span>
+        </div>
+        <div className="slip-pair">
+          {from} to {to}
+        </div>
+        <dl className="slip-lines">
+          <div>
+            <dt>You convert</dt>
+            <dd>
+              {fromDisplay || '0'} {from}
+            </dd>
+          </div>
+          <div>
+            <dt>You receive</dt>
+            <dd>
+              {toDisplay || '0'} {to}
+            </dd>
+          </div>
+          <div>
+            <dt>Rate</dt>
+            <dd>
+              1 {from} = {rateLabel?.forward ?? '0'} {to}
+            </dd>
+          </div>
+          <div>
+            <dt>Reference date</dt>
+            <dd>{rates.snapshot?.date ? formatDateLong(rates.snapshot.date) : 'not available'}</dd>
+          </div>
+        </dl>
+        <p className="slip-note">
+          Reference rate only. Banks, cards and exchange counters add their own spread and fees, so the price you get
+          will differ.
+        </p>
+        <p className="slip-foot">
+          Printed {formatDateTimeLocal(Date.now())} · ratenova
+        </p>
+      </div>
 
       <CurrencyPicker
         open={picker !== null}

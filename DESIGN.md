@@ -47,6 +47,13 @@ star where the line is heading.
   dependency in a data row.
 - Monochrome coin logos get a backdrop disc so they survive both themes.
 
+## Small mechanics that do the work
+
+- **Steppers on hover.** The amount field grows two 26px arrows only when the row is hovered or focused. They never take space from the figure, and the step scales with the magnitude so a nudge always feels proportional.
+- **A command palette, not a search page.** `⌘K` or `/` opens one dialog over any page: codes, names, pairs, destinations. Results are ranked by what was typed, and the footer states the three keys that matter.
+- **Since your last visit.** Stored per pair, written once per visit, shown as a signed percentage beside the date. It is personal history the tool already has, not a new data source.
+- **A printed slip.** Print styles hide the site and print one slip: mark, pair, amounts, rate, date, caveat. It is the tangible version of the product's claim.
+
 ## The readout
 
 - Sits under the chart, left column, inside a hairline panel with a 3px accent
@@ -118,3 +125,7 @@ Two neutrals and one accent. Green is the banknote/settlement green; red exists 
 | Flags as local SVG, not a flag CSS font | 180 files instead of 271 stylesheets, no icon-font text fallback, and only the visible rows request anything. |
 | Monogram fallback instead of a generic coin | A generic coin would claim an asset has a published logo. Initials are honest and stay legible. |
 | Readout shows arithmetic before prose | The page is useful the moment the chart resolves, whether or not a model is configured. |
+| Default amount is 1, not 100 | A reference tool starts at one unit of the thing; the stepper and the keypad take it from there. |
+| Chart line smoothed, fill gradient | A daily series is a shape, not a staircase; the gradient carries the eye to the latest value without inventing data. |
+| Daily-move strip under the chart | The window's change hides its volatility; the strip shows both in one glance. |
+| Source name kept out of the interface | The claim is the date and the method, not the vendor. The maintainer record stays in the README. |

@@ -20,7 +20,7 @@ const GATEWAY = process.env.AI_GATEWAY_URL || 'https://ai.gateway.lovable.dev/v1
 const MODEL = process.env.AI_MODEL || 'google/gemini-2.5-flash'
 const KEY = process.env.LOVABLE_API_KEY || process.env.AI_API_KEY || ''
 const TIMEOUT = 12000
-const CACHE_TTL = 6 * 60 * 60 * 1000
+const CACHE_TTL = 10 * 60 * 1000
 
 type ApiRequest = { method?: string; body?: unknown }
 type ApiResponse = {
@@ -34,6 +34,7 @@ type Payload = {
   target: string
   range: string
   points: SeriesPoint[]
+  fresh: boolean
 }
 
 const CODE = /^[a-z0-9]{2,12}$/i
@@ -57,6 +58,7 @@ function parseBody(raw: unknown): Payload | null {
   const base = typeof candidate.base === 'string' ? candidate.base.trim() : ''
   const target = typeof candidate.target === 'string' ? candidate.target.trim() : ''
   const range = typeof candidate.range === 'string' ? candidate.range.slice(0, 12) : ''
+  const fresh = candidate.fresh === true
   const points = Array.isArray(candidate.points) ? candidate.points : null
 
   if (!CODE.test(base) || !CODE.test(target) || !points) return null
@@ -71,7 +73,7 @@ function parseBody(raw: unknown): Payload | null {
     clean.push({ date, rate })
   }
 
-  return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean }
+  return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean, fresh }
 }
 
 function prompt(stats: InsightStats, base: string, target: string, range: string): { system: string; user: string } {
@@ -157,7 +159,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const key = `${payload.base}${payload.target}${payload.range}${stats.last.date}${stats.last.rate.toFixed(6)}`
-  const hit = cache.get(key)
+  const hit = payload.fresh ? undefined : cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_TTL) {
     res.status(200).json({ text: hit.text, source: 'ai' })
     return

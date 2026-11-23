@@ -1,9 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { formatRate } from '../lib/format'
 import { requestInsight, type Insight } from '../lib/insight'
-import { insightStats, localInsight } from '../lib/insight-core'
-import type { SeriesPoint } from '../lib/insight-core'
-import { SparkIcon } from './icons'
+import { insightStats, localInsight, type SeriesPoint } from '../lib/insight-core'
+import { RefreshIcon, SparkIcon } from './icons'
 
 type Props = {
   from: string
@@ -13,11 +12,12 @@ type Props = {
 }
 
 /**
- * The readout under the chart: what the window did, in sentences.
+ * AI insights under the chart.
  *
- * The arithmetic version is on screen immediately. If the insights endpoint has
- * a model behind it, the written version replaces it and says so; if it does not,
- * the tag stays honest and nothing is lost.
+ * Every mount, pair change and range change asks again, and the regenerate
+ * control asks again immediately. The arithmetic version is on screen from the
+ * first render so the panel is never empty; when the endpoint has a model behind
+ * it, the written version replaces it and the tag says so.
  */
 export function InsightPanel({ from, to, range, points }: Props) {
   const titleId = useId()
@@ -26,25 +26,29 @@ export function InsightPanel({ from, to, range, points }: Props) {
   const signature = `${from}-${to}-${range}-${points.length}-${last?.date ?? ''}-${last?.rate ?? ''}`
   const [insight, setInsight] = useState<Insight | null>(null)
   const [asking, setAsking] = useState(false)
+  const requestId = useRef(0)
+
+  const ask = useCallback(
+    (fresh: boolean) => {
+      const id = requestId.current + 1
+      requestId.current = id
+      setAsking(true)
+      requestInsight({ from, to, range, points, fresh })
+        .then((result) => {
+          if (requestId.current === id) setInsight(result)
+        })
+        .finally(() => {
+          if (requestId.current === id) setAsking(false)
+        })
+      // The signature captures every input that changes the answer.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [signature],
+  )
 
   useEffect(() => {
-    if (!stats) return undefined
-    let alive = true
-    setAsking(true)
-    setInsight(null)
-    requestInsight({ from, to, range, points })
-      .then((result) => {
-        if (alive) setInsight(result)
-      })
-      .finally(() => {
-        if (alive) setAsking(false)
-      })
-    return () => {
-      alive = false
-    }
-    // The signature captures every input that changes the answer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature])
+    ask(false)
+  }, [ask])
 
   if (!stats) return null
 
@@ -59,22 +63,27 @@ export function InsightPanel({ from, to, range, points }: Props) {
     <section className="readout" aria-labelledby={titleId}>
       <div className="readout-head">
         <h3 className="label readout-title" id={titleId}>
-          The readout
+          <SparkIcon /> AI insights
         </h3>
-        <span className={`readout-tag readout-tag-${source}`}>
-          {source === 'ai' ? (
-            <>
-              <SparkIcon /> Written by the model
-            </>
-          ) : (
-            'From the rate file'
-          )}
-        </span>
+        <div className="readout-tools">
+          <span className={`readout-tag readout-tag-${source}`}>
+            {source === 'ai' ? 'Written for this pair' : 'Computed from the file'}
+          </span>
+          <button
+            type="button"
+            className="readout-refresh"
+            onClick={() => ask(true)}
+            disabled={asking}
+            aria-label="Regenerate the AI insight for this pair"
+          >
+            <RefreshIcon className={asking ? 'spin' : undefined} />
+            <span>{asking ? 'Writing' : 'Regenerate'}</span>
+          </button>
+        </div>
       </div>
 
       <p className="readout-text" aria-live="polite">
         {text}
-        {asking && <span className="readout-working"> · writing</span>}
       </p>
 
       <dl className="readout-facts">
