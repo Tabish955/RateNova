@@ -109,7 +109,11 @@ export function useRates(base: string): RatesState {
 
   const retry = useCallback(() => setNonce((value) => value + 1), [])
 
-  return { status, snapshot, stale, error, retry, refreshing }
+  // A base switch leaves the previous table in state for a moment. Never let a
+  // consumer price one currency with another currency's table.
+  const current = snapshot && snapshot.base === base.toLowerCase() ? snapshot : null
+
+  return { status, snapshot: current, stale, error, retry, refreshing }
 }
 
 export type HistoryState = {
