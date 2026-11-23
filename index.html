@@ -42,6 +42,63 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
+    <div id="boot" role="status" aria-label="Loading ratenova">
+      <span class="boot-lockup">
+        <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="8.5" fill="#16130D" />
+          <path d="M7.2 23.2 12.6 17.4 16.2 20.2 20.6 14.6" fill="none" stroke="#F4F0E6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M24.6 4.1 25.89 7.11 28.9 8.4 25.89 9.69 24.6 12.7 23.31 9.69 20.3 8.4 23.31 7.11Z" fill="#79C4A6" />
+        </svg>
+        <span class="boot-word">ratenova</span>
+      </span>
+    </div>
+    <style>
+      /* First paint before the bundle runs: the mark, then the app takes over. */
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f4f0e6;
+        transition: opacity 180ms ease;
+      }
+      #boot[data-done="true"] {
+        opacity: 0;
+      }
+      .boot-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .boot-word {
+        font-family: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
+        font-size: 1.5rem;
+        font-weight: 500;
+        letter-spacing: -0.012em;
+        color: #16130d;
+      }
+      html[data-theme='dark'] #boot {
+        background: #12110d;
+      }
+      html[data-theme='dark'] .boot-word {
+        color: #f1ebdd;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) #boot {
+          background: #12110d;
+        }
+        html:not([data-theme]) .boot-word {
+          color: #f1ebdd;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot {
+          transition: none;
+        }
+      }
+    </style>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

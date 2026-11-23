@@ -12,3 +12,14 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Hand the screen over from the boot mark to the app once React has painted.
+const boot = document.getElementById('boot')
+if (boot) {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      boot.dataset.done = 'true'
+      window.setTimeout(() => boot.remove(), 220)
+    })
+  })
+}
