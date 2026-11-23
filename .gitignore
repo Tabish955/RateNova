@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.DS_Store
+*.local
+
+# Agent instructions and vendored skills stay local, never in the repo
+.agents/
+AGENTS.md
