@@ -1,0 +1,199 @@
+import { fetchHistory, fetchLatestRates, type HistoryPoint } from './api'
+
+const PREFIX = 'rs.'
+
+type Stored<T> = { value: T; savedAt: number }
+
+export function readLocal<T>(key: string): Stored<T> | null {
+  try {
+    const raw = localStorage.getItem(PREFIX + key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Stored<T>
+    if (!parsed || typeof parsed.savedAt !== 'number' || !('value' in parsed)) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function writeLocal<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify({ value, savedAt: Date.now() }))
+  } catch {
+    // A full or blocked storage must never break a conversion.
+  }
+}
+
+export function removeLocal(key: string): void {
+  try {
+    localStorage.removeItem(PREFIX + key)
+  } catch {
+    // ignore
+  }
+}
+
+/** Keep the store small: only the most recently touched entries survive. */
+function pruneGroup(group: string, keep: number): void {
+  try {
+    const entries: { key: string; savedAt: number }[] = []
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index)
+      if (!key || !key.startsWith(`${PREFIX}${group}.`)) continue
+      const stored = readLocal<unknown>(key.slice(PREFIX.length))
+      if (stored) entries.push({ key: key.slice(PREFIX.length), savedAt: stored.savedAt })
+    }
+    if (entries.length <= keep) return
+    entries
+      .sort((a, b) => b.savedAt - a.savedAt)
+      .slice(keep)
+      .forEach((entry) => removeLocal(entry.key))
+  } catch {
+    // ignore
+  }
+}
+
+/** Drops the in-memory copies. Used by the test run and by a hard reload. */
+export function resetCaches(): void {
+  ratesMemory.clear()
+  ratesInFlight.clear()
+}
+
+export type RatesSnapshot = {
+  base: string
+  date: string
+  rates: Record<string, number>
+  fetchedAt: number
+}
+
+const RATES_TTL = 3 * 60 * 60 * 1000
+const ratesMemory = new Map<string, RatesSnapshot>()
+const ratesInFlight = new Map<string, Promise<{ snapshot: RatesSnapshot; stale: boolean }>>()
+
+export type LoadedRates = { snapshot: RatesSnapshot; stale: boolean }
+
+export async function loadRates(
+  base: string,
+  options: { force?: boolean; signal?: AbortSignal } = {},
+): Promise<LoadedRates> {
+  const code = base.toLowerCase()
+  const key = `rates.${code}`
+  const { force = false, signal } = options
+
+  if (!force) {
+    const inMemory = ratesMemory.get(code)
+    if (inMemory && Date.now() - inMemory.fetchedAt < RATES_TTL) {
+      return { snapshot: inMemory, stale: false }
+    }
+    const stored = readLocal<RatesSnapshot>(key)
+    if (stored && Date.now() - stored.savedAt < RATES_TTL) {
+      ratesMemory.set(code, stored.value)
+      return { snapshot: stored.value, stale: false }
+    }
+    const pending = ratesInFlight.get(code)
+    if (pending) return pending
+  }
+
+  const request = (async (): Promise<LoadedRates> => {
+    try {
+      const file = await fetchLatestRates(code, signal)
+      const snapshot: RatesSnapshot = {
+        base: file.base,
+        date: file.date,
+        rates: file.rates,
+        fetchedAt: Date.now(),
+      }
+      ratesMemory.set(code, snapshot)
+      writeLocal(key, snapshot)
+      pruneGroup('rates', 8)
+      return { snapshot, stale: false }
+    } catch (error) {
+      const fallback = ratesMemory.get(code) ?? readLocal<RatesSnapshot>(key)?.value ?? null
+      if (fallback) return { snapshot: fallback, stale: true }
+      throw error
+    } finally {
+      ratesInFlight.delete(code)
+    }
+  })()
+
+  ratesInFlight.set(code, request)
+  return request
+}
+
+export const RANGES = {
+  '7D': { days: 7, step: 1, label: '7 days' },
+  '30D': { days: 30, step: 1, label: '30 days' },
+  '90D': { days: 90, step: 2, label: '90 days' },
+  '1Y': { days: 365, step: 4, label: '1 year' },
+} as const
+
+export type RangeKey = keyof typeof RANGES
+
+export type HistorySnapshot = {
+  points: HistoryPoint[]
+  step: number
+  savedAt: number
+}
+
+const HISTORY_TTL = 6 * 60 * 60 * 1000
+
+export async function loadHistory(options: {
+  base: string
+  target: string
+  range: RangeKey
+  force?: boolean
+  signal?: AbortSignal
+  onProgress?: (done: number, total: number) => void
+}): Promise<{ snapshot: HistorySnapshot; cached: boolean }> {
+  const { base, target, range, force = false, signal, onProgress } = options
+  const key = `hist.${base}.${target}.${range}`
+
+  if (!force) {
+    const stored = readLocal<HistorySnapshot>(key)
+    if (stored && Date.now() - stored.savedAt < HISTORY_TTL) {
+      return { snapshot: stored.value, cached: true }
+    }
+  }
+
+  const config = RANGES[range]
+  const points = await fetchHistory({
+    base,
+    target,
+    days: config.days,
+    step: config.step,
+    signal,
+    onProgress,
+  })
+  const snapshot: HistorySnapshot = { points, step: config.step, savedAt: Date.now() }
+  writeLocal(key, snapshot)
+  pruneGroup('hist', 12)
+  return { snapshot, cached: false }
+}
+
+export type Prefs = {
+  from: string
+  to: string
+  watchlist: string[]
+}
+
+const DEFAULT_PREFS: Prefs = {
+  from: 'USD',
+  to: 'PKR',
+  watchlist: ['EUR', 'GBP', 'AED', 'INR', 'SAR'],
+}
+
+export function readPrefs(): Prefs {
+  const stored = readLocal<Partial<Prefs>>('prefs')
+  if (!stored) return { ...DEFAULT_PREFS }
+  const value = stored.value
+  return {
+    from: typeof value.from === 'string' ? value.from : DEFAULT_PREFS.from,
+    to: typeof value.to === 'string' ? value.to : DEFAULT_PREFS.to,
+    watchlist: Array.isArray(value.watchlist)
+      ? value.watchlist.filter((code): code is string => typeof code === 'string').slice(0, 12)
+      : [...DEFAULT_PREFS.watchlist],
+  }
+}
+
+export function writePrefs(prefs: Prefs): void {
+  writeLocal('prefs', prefs)
+}

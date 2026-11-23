@@ -1,0 +1,76 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it } from 'vitest'
+import App from '../App'
+import { mockApi } from './fixtures'
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  document.documentElement.dataset.theme = 'light'
+  return render(<App />)
+}
+
+describe('Pages', () => {
+  beforeEach(() => {
+    mockApi()
+  })
+
+  it('opens on the converter with a working result', async () => {
+    renderAt('/')
+
+    expect(screen.getByRole('heading', { level: 1, name: /Know the rate before you move the money/i })).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
+    expect(document.title).toContain('Rate Sheet')
+  })
+
+  it('navigates to the rate sheet and the method', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    const nav = screen.getByRole('navigation', { name: 'Primary' })
+    await user.click(within(nav).getByRole('link', { name: 'Rate sheet' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'The rate sheet' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /PKR/ })).toBeInTheDocument()
+
+    await user.click(within(nav).getByRole('link', { name: 'Method' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Method and sources' })).toBeInTheDocument()
+  })
+
+  it('switches theme in both directions', async () => {
+    const user = userEvent.setup()
+    renderAt('/')
+
+    const group = screen.getByRole('group', { name: 'Theme' })
+    await user.click(within(group).getByRole('button', { name: 'Dark' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(within(group).getByRole('button', { name: 'Light' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('renders a pair page with the rate and a table of amounts', async () => {
+    renderAt('/convert/usd-to-pkr')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'USD to PKR' })).toBeInTheDocument()
+    expect(screen.getAllByText(/1 USD = 276.382 PKR/).length).toBeGreaterThan(0)
+
+    const row = await screen.findByRole('row', { name: /1\.00 USD/ })
+    expect(within(row).getByText(/276\.38 PKR/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /See PKR to USD/i })).toHaveAttribute(
+      'href',
+      '/convert/pkr-to-usd?amount=100',
+    )
+  })
+
+  it('rejects a pair that is not in the published list', async () => {
+    renderAt('/convert/usd-to-zzz')
+
+    expect(await screen.findByRole('heading', { name: 'That pair is not in the file' })).toBeInTheDocument()
+  })
+
+  it('has an honest not found page', () => {
+    renderAt('/nope')
+    expect(screen.getByRole('heading', { name: 'That page is not here' })).toBeInTheDocument()
+  })
+})
