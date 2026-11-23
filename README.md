@@ -30,10 +30,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 41 tests: parsing, marks, converter, table, chart, insights, palette, routing, theme
+npm test           # 60 tests: parsing, marks, converter, table, chart, insights, brief, palette, routing, theme
 ```
 
-`npm run dev` has no serverless functions, so the readout uses the arithmetic version. That is the intended fallback, not a failure.
+`npm run dev` serves `api/insights.ts` through a small Vite middleware, so the readout can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
 
 ## Where the rates come from (maintainer note)
 
@@ -45,21 +45,24 @@ The interface does not name the upstream project: the method page, footer and co
 
 ## The AI insights endpoint
 
-`api/insights.ts` is a Vercel function. It takes the pair and the daily points, validates them, computes the window statistics server-side, and then:
+`api/insights.ts` is a Vercel function that talks to [Groq](https://console.groq.com). It takes the pair and the daily points, validates them, computes the window statistics server-side, and then:
 
-1. calls the AI gateway for two sentences when `LOVABLE_API_KEY` (or `AI_API_KEY`) is set, or
-2. returns the arithmetic readout when it is not.
+1. asks Groq (`llama-3.3-70b-versatile`) for two sentences built only from those numbers, or
+2. returns the arithmetic readout when no key is set, or when the answer is rejected.
 
-Optional environment variables:
+**Where the key goes.** Open `api/insights.ts`: the first constant under the header comment is `GROQ_KEY_PASTED`. Paste the key between its quotes and the endpoint uses it — locally in `npm run dev` and on Vercel. The file is a serverless function, so it is never bundled into the page and the key never reaches a browser. On Vercel the variable `GROQ_API_KEY` is used instead when the constant is left empty; that is the safer place for a key in a repository others can read.
 
 | Variable | Purpose |
 |---|---|
-| `LOVABLE_API_KEY` | Key for `ai.gateway.lovable.dev`, the gateway the reference project uses |
-| `AI_API_KEY` | Same key under a different name |
-| `AI_GATEWAY_URL` | Point at a different chat-completions endpoint |
-| `AI_MODEL` | Override `google/gemini-2.5-flash` |
+| `GROQ_API_KEY` | The same Groq key, read at runtime instead of from the source |
+| `GROQ_MODEL` | Override `llama-3.3-70b-versatile` |
+| `GROQ_API_URL` | Point at a different OpenAI-compatible chat-completions endpoint |
 
-The function never returns a failure to the page: if the model is missing, rate-limited or slow, the response carries the computed readout with `source: 'local'`. Answers are held server-side for ten minutes per pair, window and latest rate, and a request marked `fresh` (the Regenerate control) skips that cache. Nothing is cached in the browser, so a reload always asks again.
+**Why the answers stay on topic.** `src/lib/insight-prompt.ts` writes the brief: the pair, both dates, the open, close, high, low and average, the change, the average daily move, the largest single day, the up and down day counts, the last five days, the current run, where the latest rate sits in its range, and the most distinctive feature of the window. The answer is then checked before it is shown — it has to name the pair, quote at least two figures, stay within 40–600 characters, and avoid markdown, refusals and any mention of models, data or sources. A rejected answer is asked once more with the reason; if it fails again the arithmetic readout is used.
+
+The function never returns a failure to the page: if the model is missing, rate-limited, slow (12 s) or off-topic, the response carries the computed readout with `source: 'local'` and a short `reason`. Answers are held server-side for ten minutes per pair, window and latest rate, and a request marked `fresh` (the Regenerate control) skips that cache. Nothing is cached in the browser, so a reload always asks again.
+
+`GET /api/insights` reports `{ provider, model, configured }` so a deployment can be checked without spending a token.
 
 ## Data flow
 
@@ -116,7 +119,7 @@ Country flags are public-domain artwork from [flag-icons](https://github.com/lip
 1. Merge the working branch into `main` (production deploys from `main`).
 2. In Vercel, choose **Add New > Project** and import `Tabish955/CurrencyConverter`.
 3. Keep the root directory empty, framework preset **Vite**, and confirm install `npm ci`, build `npm run build`, output `dist`.
-4. Optional: add `LOVABLE_API_KEY` under **Settings > Environment Variables** to turn on written readouts.
+4. Optional: add `GROQ_API_KEY` under **Settings > Environment Variables** (Production and Preview) to turn on written readouts — or paste the key into `api/insights.ts` before deploying.
 5. Deploy. Every later push to `main` redeploys, and every other branch gets its own preview URL.
 
 Other static hosts work the same way, as long as they rewrite unknown paths to `index.html` (and the readout falls back to arithmetic without the function).

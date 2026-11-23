@@ -1,26 +1,33 @@
+import { insightStats, localInsight, type InsightStats, type SeriesPoint } from '../src/lib/insight-core'
+import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, windowFacts } from '../src/lib/insight-prompt'
+
 /**
- * The readout endpoint.
+ * The AI insights endpoint.
  *
- * A serverless function so the model key never reaches the browser. It is the
- * same feature the reference project runs as a Supabase edge function: the same
- * gateway, the same model, the same two-sentence brief. The difference is that
- * this one degrades honestly — with no key it returns the arithmetic readout
- * computed from the daily file instead of failing.
+ * A Vercel function so the model key never reaches the browser. It takes the
+ * pair and the daily points, validates them, computes the window statistics
+ * itself, and then asks Groq for two sentences built only from those numbers.
+ * The answer is checked before it is shown — if it drifts off the pair, skips
+ * the figures or slips into boilerplate, it is asked once more, and after that
+ * the arithmetic readout is returned instead. The page therefore always has
+ * something true to print, whether or not a model answers.
  *
- * Environment (all optional):
- *   LOVABLE_API_KEY  key for the Lovable AI gateway
- *   AI_API_KEY       alternative name for the same key
- *   AI_GATEWAY_URL   override the chat-completions endpoint
- *   AI_MODEL         override the model
+ * ┌──────────────────────────────────────────────────────────────────────┐
+ * │  PASTE YOUR GROQ KEY IN THE LINE BELOW                               │
+ * │  It stays on the server: this file is never bundled into the page.   │
+ * │  On Vercel the environment variable GROQ_API_KEY is used instead.    │
+ * └──────────────────────────────────────────────────────────────────────┘
  */
 
-import { insightStats, localInsight, type InsightStats, type SeriesPoint } from '../src/lib/insight-core'
+const GROQ_KEY_PASTED = ''
 
-const GATEWAY = process.env.AI_GATEWAY_URL || 'https://ai.gateway.lovable.dev/v1/chat/completions'
-const MODEL = process.env.AI_MODEL || 'google/gemini-2.5-flash'
-const KEY = process.env.LOVABLE_API_KEY || process.env.AI_API_KEY || ''
+/** Everything below is a switch you can leave alone. */
+const GROQ_URL = process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1/chat/completions'
+const MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+const KEY = (GROQ_KEY_PASTED || process.env.GROQ_API_KEY || '').trim()
 const TIMEOUT = 12000
 const CACHE_TTL = 10 * 60 * 1000
+const CACHE_LIMIT = 300
 
 type ApiRequest = { method?: string; body?: unknown }
 type ApiResponse = {
@@ -37,11 +44,15 @@ type Payload = {
   fresh: boolean
 }
 
+type Attempt = { ok: true; text: string } | { ok: false; reason: string }
+
 const CODE = /^[a-z0-9]{2,12}$/i
 const cache = new Map<string, { text: string; at: number }>()
 
+const FORMATTER = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
+
 function formatForNote(value: number): string {
-  return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 }).format(value)
+  return FORMATTER.format(value)
 }
 
 function parseBody(raw: unknown): Payload | null {
@@ -57,7 +68,7 @@ function parseBody(raw: unknown): Payload | null {
   const candidate = body as Record<string, unknown>
   const base = typeof candidate.base === 'string' ? candidate.base.trim() : ''
   const target = typeof candidate.target === 'string' ? candidate.target.trim() : ''
-  const range = typeof candidate.range === 'string' ? candidate.range.slice(0, 12) : ''
+  const range = typeof candidate.range === 'string' ? candidate.range.slice(0, 24) : ''
   const fresh = candidate.fresh === true
   const points = Array.isArray(candidate.points) ? candidate.points : null
 
@@ -76,63 +87,79 @@ function parseBody(raw: unknown): Payload | null {
   return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean, fresh }
 }
 
-function prompt(stats: InsightStats, base: string, target: string, range: string): { system: string; user: string } {
-  const system =
-    'You write short foreign-exchange readouts for a reference-rate website. ' +
-    'Use only the numbers given. Never predict, never advise buying or selling, never mention targets or leverage. ' +
-    'Two sentences, at most 55 words, plain English, no lists, no headings.'
-
-  const user = [
-    `Pair: ${base}/${target}`,
-    `Window: ${range || `${stats.window} published days`} (${stats.first.date} to ${stats.last.date})`,
-    `Opening rate: ${formatForNote(stats.first.rate)}`,
-    `Closing rate: ${formatForNote(stats.last.rate)}`,
-    `Change over the window: ${stats.change.toFixed(2)}%`,
-    `High: ${formatForNote(stats.high)}; low: ${formatForNote(stats.low)}`,
-    `Average absolute daily move: ${stats.dailyMove.toFixed(2)}%`,
-    '',
-    'Write the readout for someone converting money at a reference rate.',
-  ].join('\n')
-
-  return { system, user }
+function remember(key: string, text: string): void {
+  if (cache.size >= CACHE_LIMIT) {
+    const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+    if (oldest) cache.delete(oldest[0])
+  }
+  cache.set(key, { text, at: Date.now() })
 }
 
-async function askModel(stats: InsightStats, payload: Payload): Promise<string | null> {
+/** One call to Groq's OpenAI-compatible chat endpoint. Never throws. */
+async function askGroq(system: string, user: string): Promise<Attempt> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT)
   try {
-    const { system, user } = prompt(stats, payload.base, payload.target, payload.range)
-    const response = await fetch(GATEWAY, {
+    const response = await fetch(GROQ_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${KEY}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
       body: JSON.stringify({
         model: MODEL,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-        temperature: 0.2,
-        max_tokens: 220,
+        temperature: 0.35,
+        top_p: 0.9,
+        max_tokens: 260,
         stream: false,
       }),
       signal: controller.signal,
     })
-    if (!response.ok) return null
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> }
-    const text = data.choices?.[0]?.message?.content
-    if (typeof text !== 'string') return null
-    const cleaned = text.replace(/\s+/g, ' ').trim()
-    return cleaned.length > 0 && cleaned.length <= 600 ? cleaned : null
-  } catch {
-    return null
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) return { ok: false, reason: 'The model key was rejected.' }
+      if (response.status === 429) return { ok: false, reason: 'The model was busy; try again shortly.' }
+      return { ok: false, reason: `The model returned ${response.status}.` }
+    }
+
+    const data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> }
+    const raw = data.choices?.[0]?.message?.content
+    if (typeof raw !== 'string') return { ok: false, reason: 'The model sent no text.' }
+
+    const text = cleanInsight(raw)
+    if (!text) return { ok: false, reason: 'The model sent no text.' }
+    return { ok: true, text }
+  } catch (error) {
+    const aborted = error instanceof Error && error.name === 'AbortError'
+    return { ok: false, reason: aborted ? 'The model took too long.' : 'The model could not be reached.' }
   } finally {
     clearTimeout(timer)
   }
 }
 
+function cacheKey(payload: Payload, stats: InsightStats): string {
+  return [payload.base, payload.target, payload.range, stats.last.date, stats.last.rate.toFixed(6), MODEL].join('|')
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
+
+  // A quick way to check a deployment without spending a token.
+  if (req.method === 'GET') {
+    res.status(200).json({
+      provider: 'groq',
+      model: MODEL,
+      configured: KEY.length > 0,
+      hint: KEY.length > 0 ? 'POST a pair and its points.' : 'Set GROQ_API_KEY or paste the key into api/insights.ts.',
+    })
+    return
+  }
 
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Use POST with a pair and its daily points.' })
@@ -152,25 +179,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const local = localInsight(stats, payload.base, payload.target, formatForNote)
+  const facts = windowFacts(payload.points, stats)
+  const context = { base: payload.base, target: payload.target }
 
   if (!KEY) {
     res.status(200).json({ text: local, source: 'local', reason: 'No model key is configured.' })
     return
   }
 
-  const key = `${payload.base}${payload.target}${payload.range}${stats.last.date}${stats.last.rate.toFixed(6)}`
+  const key = cacheKey(payload, stats)
   const hit = payload.fresh ? undefined : cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_TTL) {
     res.status(200).json({ text: hit.text, source: 'ai' })
     return
   }
 
-  const text = await askModel(stats, payload)
-  if (!text) {
-    res.status(200).json({ text: local, source: 'local', reason: 'The model did not answer.' })
+  const brief = buildPrompt({ ...payload, stats })
+  const first = await askGroq(brief.system, brief.user)
+  if (!first.ok) {
+    res.status(200).json({ text: local, source: 'local', reason: first.reason })
     return
   }
 
-  cache.set(key, { text, at: Date.now() })
-  res.status(200).json({ text, source: 'ai' })
+  const problem = insightProblem(first.text, context)
+  if (!problem) {
+    remember(key, first.text)
+    res.status(200).json({ text: first.text, source: 'ai', focus: facts.headline })
+    return
+  }
+
+  const retry = buildRetryPrompt(payload.base, payload.target, problem)
+  const second = await askGroq(retry.system, `${brief.user}\n\n${retry.user}`)
+  if (second.ok && !insightProblem(second.text, context)) {
+    remember(key, second.text)
+    res.status(200).json({ text: second.text, source: 'ai', focus: facts.headline })
+    return
+  }
+
+  res.status(200).json({
+    text: local,
+    source: 'local',
+    reason: `The model answer was not used: ${problem}.`,
+  })
 }
