@@ -21,7 +21,7 @@ describe('Pages', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Know the rate before you move the money/i })).toBeInTheDocument()
     expect(await screen.findByDisplayValue('276.38')).toBeInTheDocument()
     expect(screen.getByDisplayValue('1.00')).toBeInTheDocument()
-    expect(document.title).toContain('ratenova')
+    expect(document.title).toBe('Currency Converter | Ratenova')
   })
 
   it('navigates to the rates page and the method', async () => {
@@ -35,6 +35,7 @@ describe('Pages', () => {
 
     await user.click(within(nav).getByRole('link', { name: 'Method' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Method and limits' })).toBeInTheDocument()
+    expect(document.title).toBe('Method and Limits | Ratenova')
   })
 
   it('writes a readout under the chart from the published window', async () => {
@@ -42,8 +43,8 @@ describe('Pages', () => {
 
     const readout = await screen.findByRole('heading', { name: 'AI insights' })
     expect(readout).toBeInTheDocument()
-    expect(await screen.findByText(/This reads the published file/)).toBeInTheDocument()
-    expect(screen.getByText('Computed from the file')).toBeInTheDocument()
+    expect(await screen.findByText(/arithmetic on the window/)).toBeInTheDocument()
+    expect(screen.getByText('Computed from the window')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Regenerate the AI insight/i })).toBeInTheDocument()
   })
 
@@ -91,7 +92,7 @@ describe('Pages', () => {
   it('rejects a pair that is not in the published list', async () => {
     renderAt('/convert/usd-to-zzz')
 
-    expect(await screen.findByRole('heading', { name: 'That pair is not in the file' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'That pair is not on the list' })).toBeInTheDocument()
   })
 
   it('has an honest not found page', () => {

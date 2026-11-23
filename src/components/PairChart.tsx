@@ -12,8 +12,8 @@ type Props = {
 
 const RANGE_KEYS = Object.keys(RANGES) as RangeKey[]
 const RANGE_HINT: Partial<Record<RangeKey, string>> = {
-  '7D': 'Last 7 published days',
-  '30D': 'Last 30 published days',
+  '7D': 'Last 7 days',
+  '30D': 'Last 30 days',
 }
 
 /**
@@ -171,8 +171,8 @@ export function PairChart({ from, to }: Props) {
           <div className="chart-loading" style={{ minHeight: '260px' }}>
             <div className="chart-skeleton" aria-hidden="true" />
             <p className="state-note" role="status">
-              Loading {RANGES[range].label} of published rates
-              {history.progress ? `: ${history.progress.done} of ${history.progress.total} files` : ''}
+              Loading {RANGES[range].label} of daily rates
+              {history.progress ? `: ${history.progress.done} of ${history.progress.total} days` : ''}
             </p>
           </div>
         )}
@@ -187,7 +187,7 @@ export function PairChart({ from, to }: Props) {
         )}
 
         {history.status === 'ready' && !model && (
-          <div className="state-note">History is not published for this pair yet. Try a longer range later.</div>
+          <div className="state-note">History is not available for this pair yet. Try a longer range later.</div>
         )}
 
         {history.status === 'ready' && model && (
@@ -273,12 +273,12 @@ export function PairChart({ from, to }: Props) {
       <figcaption className="chart-caption">
         {history.status === 'ready' && history.snapshot ? (
           <>
-            Each point is a published daily rate
+            Each point is one day's reference rate
             {history.snapshot.step > 1 ? `, sampled every ${history.snapshot.step} days in this view` : ''}. Latest
-            published file: {formatDateShort(points[points.length - 1]?.date ?? '')}.
+            point: {formatDateShort(points[points.length - 1]?.date ?? '')}.
           </>
         ) : (
-          'Daily files from the same source as the converter.'
+          'One point per day, dated.'
         )}
       </figcaption>
       </figure>

@@ -15,7 +15,7 @@ type PageResult = Extract<Result, { kind: 'page' }>
 
 const PAGES: PageResult[] = [
   { kind: 'page', id: 'page-convert', title: 'Convert', hint: 'The converter', path: '/' },
-  { kind: 'page', id: 'page-rates', title: 'Rates', hint: 'Every published code', path: '/rates' },
+  { kind: 'page', id: 'page-rates', title: 'Rates', hint: 'Every code in the sheet', path: '/rates' },
   { kind: 'page', id: 'page-method', title: 'Method', hint: 'How the numbers are read', path: '/method' },
 ]
 

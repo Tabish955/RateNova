@@ -10,6 +10,14 @@ import {
   sanitizeAmountInput,
 } from '../lib/format'
 import { BRAND } from '../lib/brand'
+import {
+  METAL_UNIT_KEYS,
+  METAL_UNITS,
+  applyUnits,
+  unitLabel,
+  type MetalUnit,
+} from '../lib/metal-units'
+import { unitKind } from '../lib/units'
 import { CurrencyMark } from './CurrencyMark'
 import { CurrencyPicker } from './CurrencyPicker'
 import { ChevronDown, CopyIcon, PrinterIcon, RefreshIcon, SwapIcon } from './icons'
@@ -66,9 +74,20 @@ export function Converter({ initial, currencies, onChange }: Props) {
   const [source, setSource] = useState<'from' | 'to'>('from')
   const [picker, setPicker] = useState<'from' | 'to' | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [fromUnit, setFromUnit] = useState<MetalUnit>('ozt')
+  const [toUnit, setToUnit] = useState<MetalUnit>('ozt')
 
   const rates = useRates(from)
-  const rate = from === to ? 1 : rates.snapshot?.rates[to.toLowerCase()] ?? null
+  const fromIsMetal = unitKind(from) === 'metal'
+  const toIsMetal = unitKind(to) === 'metal'
+
+  // The quote is per troy ounce. Weights on either side scale it, so a pair of
+  // currencies is untouched and a tola of gold is priced as 11.66 grams of gold.
+  const ounceRate = from === to ? 1 : rates.snapshot?.rates[to.toLowerCase()] ?? null
+  const rate =
+    ounceRate == null
+      ? null
+      : applyUnits(ounceRate, { fromUnit, toUnit, fromIsMetal, toIsMetal })
 
   const fromValue = parseAmount(fromRaw)
   const toValue = parseAmount(toRaw)
@@ -124,6 +143,8 @@ export function Converter({ initial, currencies, onChange }: Props) {
     const nextFrom = to
     setFrom(to)
     setTo(from)
+    setFromUnit(toUnit)
+    setToUnit(fromUnit)
     setSource('from')
     setToRaw('')
     setFromRaw(nextAmount != null ? formatAmount(nextAmount, nextFrom) : '')
@@ -188,7 +209,24 @@ export function Converter({ initial, currencies, onChange }: Props) {
           <label className="label" htmlFor="convert-from-amount">
             You convert
           </label>
-          <span className="field-hint">Either side can be edited</span>
+          {fromIsMetal ? (
+            <div className="unit-picker" role="group" aria-label="Weight unit for the amount you convert">
+              {METAL_UNIT_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="unit-chip"
+                  aria-pressed={fromUnit === key}
+                  title={METAL_UNITS[key].label}
+                  onClick={() => setFromUnit(key)}
+                >
+                  {METAL_UNITS[key].short}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="field-hint">Either side can be edited</span>
+          )}
         </div>
         <div className="amount-row">
           <div className="amount-field">
@@ -252,9 +290,24 @@ export function Converter({ initial, currencies, onChange }: Props) {
           <label className="label" htmlFor="convert-to-amount">
             You receive
           </label>
-          <span className="field-hint">
-            at the reference rate
-          </span>
+          {toIsMetal ? (
+            <div className="unit-picker" role="group" aria-label="Weight unit for the amount you receive">
+              {METAL_UNIT_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="unit-chip"
+                  aria-pressed={toUnit === key}
+                  title={METAL_UNITS[key].label}
+                  onClick={() => setToUnit(key)}
+                >
+                  {METAL_UNITS[key].short}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="field-hint">at the reference rate</span>
+          )}
         </div>
         <div className="amount-row">
           <div className="amount-field">
@@ -309,7 +362,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
 
       <div className="desk-meta">
         <p className="rate-line" aria-live="polite">
-          {loading && <span>Reading the published file</span>}
+          {loading && <span>Reading the rate</span>}
 
           {failed && !loading && (
             <span>
@@ -323,23 +376,31 @@ export function Converter({ initial, currencies, onChange }: Props) {
           {!loading && !failed && rateLabel && (
             <>
               <span className="rate-strong">
-                1 {from} = {rateLabel.forward} {to}
+                1 {unitLabel(from, fromUnit, fromIsMetal)} = {rateLabel.forward}{' '}
+                {unitLabel(to, toUnit, toIsMetal)}
               </span>
               <span className="rate-sep" aria-hidden="true">
                 /
               </span>
               <span className="rate-soft">
-                1 {to} = {rateLabel.inverse} {from}
+                1 {unitLabel(to, toUnit, toIsMetal)} = {rateLabel.inverse}{' '}
+                {unitLabel(from, fromUnit, fromIsMetal)}
               </span>
             </>
           )}
 
           {!loading && !failed && from === to && <span>Same currency on both sides</span>}
 
-          {missingRate && <span>No rate was published for {to} today</span>}
+          {missingRate && <span>No rate for {to} today</span>}
 
           {!loading && !failed && rates.snapshot?.date && rate != null && from !== to && (
             <span className="rate-date">Reference rate for {formatDateLong(rates.snapshot.date)}</span>
+          )}
+
+          {rateLabel && (fromIsMetal || toIsMetal) && (
+            <span className="rate-ounce">
+              A metal is priced per troy ounce (31.103 g); the weight you pick scales it.
+            </span>
           )}
 
           {returnRate && Math.abs(returnRate.delta) >= 0.01 && (
@@ -375,8 +436,8 @@ export function Converter({ initial, currencies, onChange }: Props) {
       </div>
 
       <p className="desk-note">
-        A reference rate, published once a day and dated with the file behind it. A bank, card or exchange counter
-        sets its own price, and fees are not part of this number.
+        A reference rate for the day, stated with its date. A bank, card or exchange counter sets its own price,
+        and fees are not part of this number.
       </p>
 
       <div className="print-slip" aria-hidden="true">
@@ -392,19 +453,20 @@ export function Converter({ initial, currencies, onChange }: Props) {
           <div>
             <dt>You convert</dt>
             <dd>
-              {fromDisplay || '0'} {from}
+              {fromDisplay || '0'} {unitLabel(from, fromUnit, fromIsMetal)}
             </dd>
           </div>
           <div>
             <dt>You receive</dt>
             <dd>
-              {toDisplay || '0'} {to}
+              {toDisplay || '0'} {unitLabel(to, toUnit, toIsMetal)}
             </dd>
           </div>
           <div>
             <dt>Rate</dt>
             <dd>
-              1 {from} = {rateLabel?.forward ?? '0'} {to}
+              1 {unitLabel(from, fromUnit, fromIsMetal)} = {rateLabel?.forward ?? '0'}{' '}
+              {unitLabel(to, toUnit, toIsMetal)}
             </dd>
           </div>
           <div>

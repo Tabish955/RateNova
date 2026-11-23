@@ -10,7 +10,7 @@ export function Footer() {
             <Logo size={24} />
           </p>
           <p className="footer-note">
-            A reference tool, not a bank, broker or transfer service. Rates are indicative and published once a day.
+            A reference tool, not a bank, broker or transfer service. Rates are indicative and dated once a day.
           </p>
         </div>
 
@@ -22,11 +22,11 @@ export function Footer() {
         </nav>
 
         <div className="footer-source">
-          <p className="label">The data</p>
-          <Link to="/method">One reference file a day</Link>
+          <p className="label">The rate</p>
+          <Link to="/method">One reference rate a day</Link>
           <p className="footer-small">
-            The file is cached in this browser for a few hours. Your pair and pinned codes are stored on this device.
-            No account, no analytics.
+            Refreshed whenever you open the site. Your pair and pinned codes are stored on this device. No account, no
+            analytics.
           </p>
         </div>
       </div>

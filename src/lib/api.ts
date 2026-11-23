@@ -181,6 +181,6 @@ export async function fetchHistory(options: HistoryOptions): Promise<HistoryPoin
     .filter((row): row is HistoryPoint => row !== null)
     .sort((a, b) => a.date.localeCompare(b.date))
 
-  if (points.length < 2) throw new Error('Not enough published history for this pair yet')
+  if (points.length < 2) throw new Error('Not enough daily history for this pair yet')
   return points
 }

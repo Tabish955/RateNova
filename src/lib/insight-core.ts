@@ -3,7 +3,7 @@
  *
  * Pure functions shared by the browser and the insights endpoint: whatever a
  * language model adds, these numbers are the ones on screen, and they come from
- * the published daily file rather than from the model.
+ * the daily rates rather than from the model.
  */
 
 export type SeriesPoint = { date: string; rate: number }
@@ -65,16 +65,19 @@ export function describeDirection(change: number): 'rose' | 'fell' | 'held flat'
   return 'held flat'
 }
 
-/** A plain readout with no model involved: every clause is a number from the file. */
+/** A plain readout with no model involved: every clause is a number from the window. */
 export function localInsight(stats: InsightStats, from: string, to: string, rateLabel: (value: number) => string): string {
   const direction = describeDirection(stats.change)
   const magnitude = Math.abs(stats.change).toFixed(2)
-  const movement = direction === 'held flat' ? `held flat over ${stats.window} published days` : `${direction} ${magnitude}% over ${stats.window} published days`
+  const movement =
+    direction === 'held flat'
+      ? `held flat over ${stats.window} days`
+      : `${direction} ${magnitude}% over ${stats.window} days`
 
   return (
     `${from} to ${to} ${movement}, from ${rateLabel(stats.first.rate)} on ${stats.first.date} ` +
     `to ${rateLabel(stats.last.rate)} on ${stats.last.date}. Daily moves averaged ${stats.dailyMove.toFixed(2)}% ` +
     `and the pair stayed between ${rateLabel(stats.low)} and ${rateLabel(stats.high)}. ` +
-    'This reads the published file; it is not a forecast and not a quote.'
+    'This is arithmetic on the window; it is not a forecast and not a quote.'
   )
 }

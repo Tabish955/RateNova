@@ -188,7 +188,7 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
           <div className="picker-list" onKeyDown={handleListKeyDown} role="group" aria-label="Currency list">
             {unavailable ? (
               <div className="state-note picker-state" role="alert">
-                <span>{error ?? 'The published list could not be read.'}</span>
+                <span>{error ?? 'The list of codes could not be read.'}</span>
                 <button type="button" className="link-button" onClick={retry}>
                   Try again
                 </button>
@@ -199,7 +199,7 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
                   <span key={row} className="skeleton-line" />
                 ))}
                 <span className="visually-hidden" role="status">
-                  Loading the published list
+                  Loading the list of codes
                 </span>
               </div>
             ) : flat.length === 0 ? (
@@ -240,8 +240,8 @@ export function CurrencyPicker({ open, title, selected, onSelect, onClose }: Pro
 
           <p className="picker-foot">
             {currencies
-              ? `${currencies.length} codes published today. Codes and names come straight from the daily file.`
-              : 'Codes and names come straight from the daily file.'}
+              ? `${currencies.length} codes today. Names and codes are listed as they are.`
+              : 'Names and codes are listed as they are.'}
           </p>
         </div>
       ) : null}

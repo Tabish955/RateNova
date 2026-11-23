@@ -70,6 +70,8 @@ export type RatesState = {
   refreshing: boolean
 }
 
+const VISIBLE_REFRESH_MS = 5 * 60 * 1000
+
 export function useRates(base: string): RatesState {
   const [snapshot, setSnapshot] = useState<RatesSnapshot | null>(null)
   const [status, setStatus] = useState<Status>('loading')
@@ -108,6 +110,35 @@ export function useRates(base: string): RatesState {
   }, [base, nonce])
 
   const retry = useCallback(() => setNonce((value) => value + 1), [])
+
+  // Coming back to the tab counts as opening the site: fetch again if the copy
+  // in memory has had time to age.
+  const latest = useRef<RatesSnapshot | null>(null)
+  latest.current = snapshot
+
+  useEffect(() => {
+    const refreshIfStale = () => {
+      if (document.visibilityState === 'hidden') return
+      const current = latest.current
+      if (current && current.base === base.toLowerCase() && Date.now() - current.fetchedAt < VISIBLE_REFRESH_MS) {
+        return
+      }
+      setNonce((value) => value + 1)
+    }
+    // Back and forward navigation can restore the page from the bfcache without
+    // running any JavaScript, so that path asks again too.
+    const refreshOnRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) refreshIfStale()
+    }
+    document.addEventListener('visibilitychange', refreshIfStale)
+    window.addEventListener('focus', refreshIfStale)
+    window.addEventListener('pageshow', refreshOnRestore)
+    return () => {
+      document.removeEventListener('visibilitychange', refreshIfStale)
+      window.removeEventListener('focus', refreshIfStale)
+      window.removeEventListener('pageshow', refreshOnRestore)
+    }
+  }, [base])
 
   // A base switch leaves the previous table in state for a moment. Never let a
   // consumer price one currency with another currency's table.
