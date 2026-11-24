@@ -655,8 +655,9 @@ export function Converter({ initial, currencies, onChange }: Props) {
       </div>
 
       <p className="desk-note">
-        A reference rate for the day, stated with its date. A bank, card or exchange counter sets its own price,
-        and fees are not part of this number.
+        A reference rate for the day, stated with its date. While this page is open it watches for the next
+        published file and applies it the moment it appears. A bank, card or exchange counter sets its own
+        price, and fees are not part of this number.
       </p>
 
       <div className="print-slip" aria-hidden="true">

@@ -80,6 +80,33 @@ function ratesTtl(snapshot: { date: string }): number {
   return snapshot.date === utcToday() ? RATES_TTL : RATES_TTL_BEHIND
 }
 const ratesMemory = new Map<string, RatesSnapshot>()
+
+/**
+ * Adopt a file that arrived outside the normal load — today, the live watch,
+ * which hands over the whole table the moment a new day is published. It is
+ * written exactly where a fetched one would be, so the next component to ask for
+ * the same base gets it from memory instead of the network.
+ */
+export function applyRates(file: {
+  base: string
+  date: string
+  rates: Record<string, number>
+  source?: string
+}): RatesSnapshot {
+  const code = file.base.toLowerCase()
+  const snapshot: RatesSnapshot = {
+    base: code,
+    date: file.date,
+    rates: file.rates,
+    source: file.source,
+    fetchedAt: Date.now(),
+    checkedAt: serverNow(),
+  }
+  ratesMemory.set(code, snapshot)
+  writeLocal(`rates.${code}`, snapshot)
+  pruneGroup('rates', 8)
+  return snapshot
+}
 const ratesInFlight = new Map<string, Promise<{ snapshot: RatesSnapshot; stale: boolean }>>()
 
 export type LoadedRates = { snapshot: RatesSnapshot; stale: boolean }

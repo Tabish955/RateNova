@@ -10,7 +10,7 @@ import react from '@vitejs/plugin-react'
  * exercised exactly as it will be on Vercel — and editing one reloads it on the
  * next request.
  */
-const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates', '/api/rate'] as const
+const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates', '/api/rate', '/api/watch'] as const
 
 function apiFunctions(): Plugin {
   return {

@@ -51,6 +51,14 @@ export function MethodPage() {
             fields, is <code>/api/rate?from=USD&amp;to=PKR</code>.
           </p>
           <p>
+            A page left open does not wait for a refresh. One held request asks the mirrors for the day after
+            the one on screen — a file that does not exist yet, so the answer is a miss in milliseconds until
+            the publisher writes it — and the moment one of them has it, the table on screen is replaced, the
+            date line and the figure moving together. Each probe carries a cache buster, so an edge holding
+            yesterday's miss cannot hide today's file, and an idle tab costs one request every twenty seconds
+            rather than one a second.
+          </p>
+          <p>
             A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no
             spread is added, no fee is added, and nothing is rounded beyond the digits you can see.
           </p>

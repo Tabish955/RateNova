@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchCurrencies } from '../lib/api'
 import { buildCurrencyList, type Currency } from '../lib/currencies'
 import {
+  applyRates,
   loadHistory,
   loadRates,
   RANGES,
@@ -9,6 +10,7 @@ import {
   type RangeKey,
   type RatesSnapshot,
 } from '../lib/store'
+import { subscribeLive } from '../lib/live'
 
 export type Status = 'loading' | 'ready' | 'error'
 
@@ -139,6 +141,31 @@ export function useRates(base: string): RatesState {
       window.removeEventListener('pageshow', refreshOnRestore)
     }
   }, [base])
+
+  // Live updates. While the page is visible, one held request watches for the day
+  // after the one on screen; the moment the publisher writes it, the whole table
+  // arrives and is applied here, with no reload and no waiting for a refresh.
+  const [visible, setVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+  )
+  useEffect(() => {
+    const onVisibility = () => setVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  const shownDate = snapshot && snapshot.base === base.toLowerCase() ? snapshot.date : null
+
+  useEffect(() => {
+    if (!visible || !shownDate) return
+    return subscribeLive(base, shownDate, (file) => {
+      const applied = applyRates(file)
+      setSnapshot(applied)
+      setStale(false)
+      setStatus('ready')
+      setError(null)
+    })
+  }, [base, shownDate, visible])
 
   // A base switch leaves the previous table in state for a moment. Never let a
   // consumer price one currency with another currency's table.

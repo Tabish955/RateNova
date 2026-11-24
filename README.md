@@ -23,6 +23,7 @@ Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart 
 - **AI insights, in eight shapes.** Under the chart, the published window is described in prose, and the shape changes with every ask: a range-led line, an average-led one, the path against the net change, a run of days, the sharpest day, the last few days, a question answered, or a one-line figure strip. Regenerate moves the shape as well as the figures, a new pair starts from its own shape, and an answer that opens with the same words as the one on screen is thrown back and rewritten. The arithmetic version is computed from the daily files and is on screen from the first render; when a model key is configured the same facts come back as prose and the tag says so. A copy control puts the readout on the clipboard with its pair and date attached.
 - **A rate sheet, not cards.** Sortable columns, CSV download, pinned comparisons, and a search that understands codes and names.
 - **A chart built for seven and thirty days.** 7D and 30D windows over a smoothed line with a gradient under it, dotted rules, a marker on the latest point, and a strip of daily moves so the quiet days are visible next to the loud ones.
+- **It moves when the file moves.** A page left open holds one request that asks the mirrors for the day *after* the one on screen, four times a second. The moment the publisher writes it, the table, the date line and the figure change together — no reload, no waiting for a refresh, and no visible flicker. An idle tab costs one held request per twenty seconds, not a poll a second.
 - **Honest states.** Loading, empty, stale and error each say what happened. A stored copy is labelled with the date it was stored.
 
 ## Run it
@@ -32,7 +33,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 142 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 152 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
 ```
 
 `npm run dev` serves `api/insights.ts`, `api/clock.ts` and `api/rates.ts` through a small Vite middleware, so all three can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
@@ -60,6 +61,8 @@ Its compact twin answers one pair in five fields — `date`, `rate`, `source`, `
 ```
 https://ratenova.vercel.app/api/rate?from=USD&to=PKR
 ```
+
+A page left open watches for the next day instead of waiting for a clock. `api/watch.ts` holds one request for up to twenty seconds and, inside it, asks the fast mirrors for the day *after* the one on screen every 250 ms — a file that does not exist yet, so the answer is a miss in milliseconds until the publisher writes it, at which point one mirror answers with a file whose own `date` is later. Every probe carries a cache buster, so an edge holding yesterday's miss cannot hide today's file. The reply carries the whole table, so the page applies it without a second round trip. One channel per base serves every component watching the same currency (`src/lib/live.ts`), the hold is dropped while the tab is hidden, and a deployment without the endpoint goes quiet after one attempt rather than retrying. The function is given `maxDuration: 30` in `vercel.json` to sit above its twenty-second hold.
 
 The desk prints when it last looked — *"checked just now"*, then *"checked 8 min ago"* — the mirror that answered (*"via unpkg"*), and a failed request says so: *"Could not refresh just now — stored copy from 13:05"*. The footer carries the deployed commit, so "am I looking at the release I was told about" has an answer on the page itself.
 
