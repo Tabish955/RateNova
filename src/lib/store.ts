@@ -1,4 +1,5 @@
 import { fetchHistory, fetchLatestRates, type HistoryPoint } from './api'
+import { ensureClock, utcToday } from './clock'
 
 const PREFIX = 'rn.'
 
@@ -66,6 +67,13 @@ export type RatesSnapshot = {
 }
 
 const RATES_TTL = 3 * 60 * 60 * 1000
+/** While the newest copy is already a day behind, look again sooner than that. */
+const RATES_TTL_BEHIND = 15 * 60 * 1000
+
+/** How long this snapshot may be reused. A copy from before today's file was published ages out quickly. */
+function ratesTtl(snapshot: { date: string }): number {
+  return snapshot.date === utcToday() ? RATES_TTL : RATES_TTL_BEHIND
+}
 const ratesMemory = new Map<string, RatesSnapshot>()
 const ratesInFlight = new Map<string, Promise<{ snapshot: RatesSnapshot; stale: boolean }>>()
 
@@ -79,12 +87,17 @@ export async function loadRates(
   const key = `rates.${code}`
   const { force = false, signal } = options
 
+  // Which day to ask for depends on the real date, so the clock is settled
+  // first. It resolves immediately once synced, and never holds the page up for
+  // longer than its own timeout.
+  await ensureClock()
+
   if (!force) {
     // The memory map starts empty on every page load and every tab focus, so the
     // first request of a visit always goes to the network. A stored copy is a
     // fallback for a failed request, never the answer to a fresh visit.
     const inMemory = ratesMemory.get(code)
-    if (inMemory && Date.now() - inMemory.fetchedAt < RATES_TTL) {
+    if (inMemory && Date.now() - inMemory.fetchedAt < ratesTtl(inMemory)) {
       return { snapshot: inMemory, stale: false }
     }
     const pending = ratesInFlight.get(code)
@@ -105,6 +118,8 @@ export async function loadRates(
       pruneGroup('rates', 8)
       return { snapshot, stale: false }
     } catch (error) {
+      // A failed request gets whatever was seen last, dated as it was; the
+      // snapshot keeps its own date, so the page can say how old it is.
       const fallback = ratesMemory.get(code) ?? readLocal<RatesSnapshot>(key)?.value ?? null
       if (fallback) return { snapshot: fallback, stale: true }
       throw error

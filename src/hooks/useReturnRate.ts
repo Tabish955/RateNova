@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { readLocal, writeLocal } from '../lib/store'
+import { utcToday } from '../lib/clock'
 
 export type ReturnRate = {
   pair: string
@@ -40,7 +41,9 @@ export function useReturnRate(from: string, to: string, rate: number | null, dat
       setPrevious(null)
     }
 
-    writeLocal(`seen.${pair}`, { rate, date: date ?? new Date().toISOString().slice(0, 10) })
+    // The stored date is the one the rate belongs to; when the caller has none,
+    // the corrected clock decides the day rather than the device.
+    writeLocal(`seen.${pair}`, { rate, date: date ?? utcToday() })
     written.current = pair
   }, [pair, rate, date])
 

@@ -2,48 +2,52 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /**
- * Runs `api/insights.ts` during `npm run dev`.
+ * Runs the serverless functions in `api/` during `npm run dev`.
  *
  * Vite has no serverless layer, so without this the panel would only ever show
- * the arithmetic readout locally. The function is loaded through Vite's own SSR
- * module graph, so a key pasted into `api/insights.ts` (or exported as
- * GROQ_API_KEY) is exercised exactly as it will be on Vercel — and editing the
- * function reloads it on the next request.
+ * the arithmetic readout locally and the page would fall back to the device
+ * clock. Each function is loaded through Vite's own SSR module graph, so it is
+ * exercised exactly as it will be on Vercel — and editing one reloads it on the
+ * next request.
  */
-function insightsFunction(): Plugin {
+const API_ROUTES = ['/api/insights', '/api/clock'] as const
+
+function apiFunctions(): Plugin {
   return {
-    name: 'insights-function',
+    name: 'api-functions',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/api/insights', (req, res) => {
-        const chunks: Uint8Array[] = []
-        req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
-        req.on('end', async () => {
-          const raw = Buffer.concat(chunks).toString('utf8')
-          try {
-            const module = await server.ssrLoadModule('/api/insights.ts')
-            const handler = module.default as (request: unknown, response: unknown) => Promise<void>
-            const response = {
-              status(code: number) {
-                res.statusCode = code
-                return response
-              },
-              setHeader(name: string, value: string) {
-                res.setHeader(name, value)
-              },
-              json(body: unknown) {
-                if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json')
-                res.end(JSON.stringify(body))
-              },
+      for (const route of API_ROUTES) {
+        server.middlewares.use(route, (req, res) => {
+          const chunks: Uint8Array[] = []
+          req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
+          req.on('end', async () => {
+            const raw = Buffer.concat(chunks).toString('utf8')
+            try {
+              const module = await server.ssrLoadModule(`${route}.ts`)
+              const handler = module.default as (request: unknown, response: unknown) => Promise<void>
+              const response = {
+                status(code: number) {
+                  res.statusCode = code
+                  return response
+                },
+                setHeader(name: string, value: string) {
+                  res.setHeader(name, value)
+                },
+                json(body: unknown) {
+                  if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json')
+                  res.end(JSON.stringify(body))
+                },
+              }
+              await handler({ method: req.method, body: raw, headers: req.headers }, response)
+            } catch (error) {
+              res.statusCode = 500
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'The function threw.' }))
             }
-            await handler({ method: req.method, body: raw, headers: req.headers }, response)
-          } catch (error) {
-            res.statusCode = 500
-            res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'The function threw.' }))
-          }
+          })
         })
-      })
+      }
     },
   }
 }
@@ -58,7 +62,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), insightsFunction()],
+    plugins: [react(), apiFunctions()],
     server: {
       host: '0.0.0.0',
       port: 5173,
