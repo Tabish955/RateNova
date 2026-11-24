@@ -28,10 +28,26 @@ export function MethodPage() {
             is showing instead of implying it is today's.
           </p>
           <p>
-            Each refresh asks both mirrors of the published files and keeps the newer answer, so one mirror
-            being slow cannot leave the page a day behind. Beside the date the desk prints when it last looked
-            — "checked just now", then "checked 8 min ago" — and if a refresh fails it says that too, rather
-            than passing an old figure off as a current one.
+            The day's own file is not published at midnight. In the last two months it has landed between 05:30
+            and 07:30 UTC on a normal day (10:30–12:30 in Pakistan), and later than that on some days. Before it
+            lands, yesterday's file is genuinely the newest one published, and the desk says so rather than
+            guessing. That is why a figure can change in the middle of the morning with nothing having gone wrong.
+          </p>
+          <p>
+            Each refresh asks the day's own dated file from three independent mirrors of the published package —
+            jsDelivr, the project's Cloudflare host, and unpkg — and from this site's own endpoint, all at once,
+            then keeps whichever reply carries the latest date inside it. The first answer to arrive is never
+            trusted on its own: an alias like "latest" is resolved and cached at the edge, so a single mirror can
+            still be handing out yesterday's file hours after today's exists. Beside the date the desk prints
+            when it last looked — "checked just now", then "checked 8 min ago" — the mirror that answered, and a
+            link to the raw check, which lists what every mirror said.
+          </p>
+          <p>
+            That last link is worth knowing about: <code>/api/rates?base=USD&amp;target=PKR</code> is a plain page
+            of JSON. It opens with a sentence naming the pair, the figure, the day the file belongs to and the
+            minute we looked, then the whole table, then one line per mirror with its status, its date and how
+            long it took, and the deploy the check ran on. Nothing in it is cached. Anyone who doubts a figure
+            can open it in a tab and read the working.
           </p>
           <p>
             A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no

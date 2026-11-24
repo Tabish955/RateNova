@@ -63,6 +63,8 @@ export type RatesSnapshot = {
   base: string
   date: string
   rates: Record<string, number>
+  /** Which mirror supplied this file: the page shows it next to the check stamp. */
+  source?: string
   /** Device clock, used for cache expiry only. */
   fetchedAt: number
   /** When this browser last asked for the file, on the corrected clock. */
@@ -114,6 +116,7 @@ export async function loadRates(
         base: file.base,
         date: file.date,
         rates: file.rates,
+        source: file.source,
         fetchedAt: Date.now(),
         checkedAt: serverNow(),
       }

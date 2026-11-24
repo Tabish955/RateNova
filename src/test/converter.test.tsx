@@ -123,6 +123,16 @@ describe('Converter', () => {
     expect(screen.getByText('checked just now')).toBeInTheDocument()
   })
 
+  it('offers the raw check, and names the mirror that answered', async () => {
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    const link = screen.getByRole('link', { name: /check the raw rate/ })
+    expect(link).toHaveAttribute('href', '/api/rates?base=USD&target=PKR')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.getByText('via jsDelivr')).toBeInTheDocument()
+  })
+
   it('nudges the amount with the steppers and the arrow keys', async () => {
     const user = userEvent.setup()
     render(

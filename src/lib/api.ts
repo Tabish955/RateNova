@@ -1,31 +1,18 @@
 import { serverNow, utcToday } from './clock'
 import { dateDaysAgo, isoDate } from './format'
+import {
+  MIRRORS,
+  collectNewest,
+  parseRatesFile,
+  readRatesTable,
+  type GetJson,
+  type MirrorReport,
+  type RatesFile,
+} from './rate-source'
 
-export type RatesFile = {
-  date: string
-  base: string
-  rates: Record<string, number>
-}
+export type { RatesFile, MirrorReport } from './rate-source'
 
 export type HistoryPoint = { date: string; rate: number }
-
-/**
- * Two public mirrors of the same published file. The project's own documentation
- * asks clients to fall back from jsDelivr to pages.dev, so every fetch does.
- */
-const HOSTS = [
-  {
-    latest: (path: string) => `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/${path}`,
-    dated: (date: string, path: string) =>
-      `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/${path}`,
-    name: 'jsDelivr',
-  },
-  {
-    latest: (path: string) => `https://latest.currency-api.pages.dev/v1/${path}`,
-    dated: (date: string, path: string) => `https://${date}.currency-api.pages.dev/v1/${path}`,
-    name: 'pages.dev',
-  },
-]
 
 const TIMEOUT_MS = 12_000
 
@@ -41,7 +28,7 @@ function withTimeout(signal?: AbortSignal): AbortSignal {
   return signals[0]
 }
 
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+const getJson: GetJson = async (url, signal) => {
   const response = await fetch(url, {
     signal: withTimeout(signal),
     headers: { Accept: 'application/json' },
@@ -61,30 +48,9 @@ export function parseCurrencies(raw: unknown): Record<string, string> {
   return out
 }
 
-function parseRatesFile(raw: unknown, code: string): RatesFile {
-  if (!raw || typeof raw !== 'object') throw new Error('Rate file was not readable')
-  const record = raw as Record<string, unknown>
-  const table = record[code]
-  if (!table || typeof table !== 'object') throw new Error('Rate table was missing from the file')
-
-  const rates: Record<string, number> = {}
-  for (const [code2, value] of Object.entries(table as Record<string, unknown>)) {
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-      rates[code2.toLowerCase()] = value
-    }
-  }
-  if (Object.keys(rates).length === 0) throw new Error('Rate table was empty')
-
-  return {
-    date: typeof record.date === 'string' ? record.date : '',
-    base: code,
-    rates,
-  }
-}
-
 export async function fetchCurrencies(signal?: AbortSignal): Promise<Record<string, string>> {
   let lastError: unknown
-  for (const host of HOSTS) {
+  for (const host of MIRRORS) {
     try {
       return parseCurrencies(await getJson(host.latest('currencies.json'), signal))
     } catch (error) {
@@ -95,60 +61,86 @@ export async function fetchCurrencies(signal?: AbortSignal): Promise<Record<stri
   throw lastError instanceof Error ? lastError : new Error('Currency list was unavailable')
 }
 
+/** A rate file plus where it came from, so the page can show its own receipt. */
+export type LatestRates = RatesFile & {
+  source?: string
+  mirrors?: MirrorReport[]
+}
+
 /**
- * The newest published file, from whichever mirror actually has it.
+ * Our own endpoint's answer.
  *
- * Both mirrors serve the same daily files, and each of them can lag: an alias
- * like `latest` is resolved and then cached at the edge, so one mirror may keep
- * answering with yesterday's version for hours after today's is published. Asking
- * one host and trusting the answer is how a page ends up a day behind while a
- * neighbour site using the same files is current.
+ * The server runs the same multi-mirror comparison as the browser, on a different
+ * network, and dates its reply. Asking it is the shortest path to a fresh file
+ * that does not depend on how the visitor's network reaches a public CDN.
+ */
+async function fetchFromOwnServer(
+  code: string,
+  signal: AbortSignal | undefined,
+  fresh: boolean,
+): Promise<LatestRates> {
+  const params = new URLSearchParams({ base: code })
+  if (fresh) params.set('fresh', '1')
+
+  const raw = await getJson(`/api/rates?${params.toString()}`, signal)
+  if (!raw || typeof raw !== 'object') throw new Error('The rate endpoint did not answer')
+
+  const record = raw as Record<string, unknown>
+  const rates = readRatesTable(record.rates)
+  if (!rates) throw new Error('The rate endpoint returned no rates')
+
+  return {
+    date: typeof record.date === 'string' ? record.date : '',
+    base: code,
+    rates,
+    source: typeof record.source === 'string' ? record.source : undefined,
+    mirrors: Array.isArray(record.mirrors) ? (record.mirrors as MirrorReport[]) : undefined,
+  }
+}
+
+/**
+ * The newest published file, asked of our own endpoint and of every mirror at
+ * once, then compared by the date written inside each reply.
  *
- * So the day's own file is requested from every mirror at once and the reply with
- * the latest date inside it wins — never the first host to answer. Only when no
- * mirror has today's file yet are the aliases asked, and those are compared the
- * same way.
+ * Both paths run in parallel so this costs no extra waiting. Two independent
+ * answers make a single stale cache — on the visitor's line, at a CDN edge, or in
+ * a function instance — unable to hold the page back: the later date wins, and a
+ * tie goes to our endpoint because it carries the record of how it was checked.
  */
 export async function fetchLatestRates(
   base: string,
   signal?: AbortSignal,
   options: { fresh?: boolean } = {},
-): Promise<RatesFile> {
+): Promise<LatestRates> {
   const code = base.toLowerCase()
-  const path = `currencies/${code}.json`
   const today = utcToday()
-  // A forced refresh asks for a URL no cache has seen; the alias fallback below
-  // is scoped to the day for the same reason, so yesterday's cached alias reply
-  // cannot be handed back for today.
-  const bust = options.fresh === true ? `?cb=${Date.now()}` : ''
-  let lastError: unknown
+  const fresh = options.fresh === true
 
-  const attempt = async (url: string): Promise<RatesFile | null> => {
-    try {
-      return parseRatesFile(await getJson(url, signal), code)
-    } catch (error) {
-      lastError = error
-      if (signal?.aborted) throw error
-      return null
-    }
+  const [own, direct] = await Promise.allSettled([
+    fetchFromOwnServer(code, signal, fresh),
+    collectNewest({ base: code, today, fresh, signal, getJson }),
+  ])
+
+  const fromServer = own.status === 'fulfilled' ? own.value : null
+  const fromMirrors: LatestRates | null =
+    direct.status === 'fulfilled' && direct.value.file
+      ? {
+          ...direct.value.file,
+          source: direct.value.source ?? undefined,
+          mirrors: direct.value.reports,
+        }
+      : null
+
+  if (fromServer && fromMirrors) {
+    return (fromMirrors.date || '') > (fromServer.date || '') ? fromMirrors : fromServer
   }
+  if (fromServer) return fromServer
+  if (fromMirrors) return fromMirrors
 
-  const newest = (files: Array<RatesFile | null>): RatesFile | null => {
-    const usable = files.filter((file): file is RatesFile => file !== null)
-    if (usable.length === 0) return null
-    return usable.reduce((best, file) => ((file.date || '') > (best.date || '') ? file : best))
-  }
-
-  const todays = await Promise.all(HOSTS.map((host) => attempt(host.dated(today, path) + bust)))
-  const best = newest(todays)
-  if (best && best.date >= today) return best
-
-  const aliasQuery = options.fresh === true ? bust : `?d=${today}`
-  const aliases = await Promise.all(HOSTS.map((host) => attempt(host.latest(path) + aliasQuery)))
-  const fallback = newest([...todays, ...aliases])
-  if (fallback) return fallback
-
-  throw lastError instanceof Error ? lastError : new Error('Rates were unavailable')
+  const directError = direct.status === 'rejected' ? direct.reason : direct.value.error
+  const ownError = own.status === 'rejected' ? own.reason : null
+  const reason = directError ?? ownError
+  throw reason instanceof Error ? reason : new Error('Rates were unavailable')
 }
 
 /** A published file for a past day. Returns null when that day was never published. */
@@ -159,7 +151,7 @@ export async function fetchRatesOnDate(
 ): Promise<RatesFile | null> {
   const code = base.toLowerCase()
   const path = `currencies/${code}.json`
-  for (const host of HOSTS) {
+  for (const host of MIRRORS) {
     try {
       return parseRatesFile(await getJson(host.dated(date, path), signal), code)
     } catch (error) {

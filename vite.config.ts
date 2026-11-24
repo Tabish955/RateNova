@@ -10,7 +10,7 @@ import react from '@vitejs/plugin-react'
  * exercised exactly as it will be on Vercel — and editing one reloads it on the
  * next request.
  */
-const API_ROUTES = ['/api/insights', '/api/clock'] as const
+const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates'] as const
 
 function apiFunctions(): Plugin {
   return {
@@ -39,7 +39,17 @@ function apiFunctions(): Plugin {
                   res.end(JSON.stringify(body))
                 },
               }
-              await handler({ method: req.method, body: raw, headers: req.headers }, response)
+              // Vercel parses the query into `req.query`; here it stays in the
+              // URL, so the whole URL is handed over and the function reads it.
+              await handler(
+                {
+                  method: req.method,
+                  body: raw,
+                  headers: req.headers,
+                  url: req.originalUrl || req.url,
+                },
+                response,
+              )
             } catch (error) {
               res.statusCode = 500
               res.setHeader('Content-Type', 'application/json')
@@ -52,6 +62,18 @@ function apiFunctions(): Plugin {
   }
 }
 
+/**
+ * The commit this build came from.
+ *
+ * Vercel exports it to the build, and putting it in the footer settles the one
+ * question a stale-looking page cannot answer for itself: is this the deploy I
+ * think it is? Locally it reads `dev`.
+ */
+function commitStamp(): string {
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').trim()
+  return sha ? sha.slice(0, 7) : 'dev'
+}
+
 export default defineConfig(({ mode }) => {
   // Vite reads .env for the browser but not for server code, so the function's
   // key is copied across here. Anything without the VITE_ prefix stays off the
@@ -62,6 +84,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: { __COMMIT__: JSON.stringify(commitStamp()) },
     plugins: [react(), apiFunctions()],
     server: {
       host: '0.0.0.0',
