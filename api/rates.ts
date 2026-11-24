@@ -22,55 +22,22 @@
  */
 
 import { MIRRORS, collectNewest, type MirrorReport } from '../src/lib/rate-source'
-
-/** Vercel exports the deployed commit; read without importing Node types. */
-const ENV = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-const COMMIT = (ENV?.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7) || 'dev'
+import {
+  beginJson,
+  commitStamp,
+  firstValue,
+  readQuery,
+  serverGetJson,
+  type ApiRequest,
+  type ApiResponse,
+} from '../src/lib/rate-http'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 /** Vercel's default function limit is 10 s; leave the reply time inside it. */
 const TIMEOUT_MS = 8_000
 
-type ApiRequest = {
-  method?: string
-  url?: string
-  query?: Record<string, string | string[] | undefined>
-  headers?: Record<string, string | string[] | undefined>
-}
-type ApiResponse = {
-  status(code: number): ApiResponse
-  setHeader(name: string, value: string): void
-  json(body: unknown): void
-}
-
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(TIMEOUT_MS) : undefined
-  const deadline =
-    signal && timeout && typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal ?? timeout
-
-  const response = await fetch(url, {
-    signal: deadline,
-    headers: { Accept: 'application/json' },
-    cache: 'no-store',
-  })
-  if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
-  return response.json()
-}
-
-function first(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value) ?? ''
-}
-
-/** Vercel hands the query over parsed; the dev middleware leaves it in the URL. */
-function readQuery(req: ApiRequest): Record<string, string | string[] | undefined> {
-  if (req.query) return req.query
-  const raw = req.url ?? ''
-  const start = raw.indexOf('?')
-  if (start < 0) return {}
-  const out: Record<string, string> = {}
-  for (const [key, value] of new URLSearchParams(raw.slice(start + 1))) out[key] = value
-  return out
-}
+const getJson = serverGetJson(TIMEOUT_MS)
+const COMMIT = commitStamp()
 
 function describe(options: {
   base: string
@@ -91,8 +58,7 @@ function describe(options: {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-store, max-age=0')
+  beginJson(res)
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ error: 'Use GET.' })
@@ -100,9 +66,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const query = readQuery(req)
-  const base = (first(query.base) || 'usd').toLowerCase()
-  const target = first(query.target).toLowerCase()
-  const fresh = first(query.fresh) === '1'
+  const base = (firstValue(query.base) || 'usd').toLowerCase()
+  const target = firstValue(query.target).toLowerCase()
+  const fresh = firstValue(query.fresh) === '1'
 
   if (!CODE.test(base) || (target && !CODE.test(target))) {
     res.status(400).json({ error: 'base and target must be currency codes, like USD or PKR.' })

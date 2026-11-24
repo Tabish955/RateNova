@@ -10,54 +10,52 @@ import react from '@vitejs/plugin-react'
  * exercised exactly as it will be on Vercel — and editing one reloads it on the
  * next request.
  */
-const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates'] as const
+const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates', '/api/rate'] as const
 
 function apiFunctions(): Plugin {
   return {
     name: 'api-functions',
     apply: 'serve',
     configureServer(server) {
-      for (const route of API_ROUTES) {
-        server.middlewares.use(route, (req, res) => {
-          const chunks: Uint8Array[] = []
-          req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
-          req.on('end', async () => {
-            const raw = Buffer.concat(chunks).toString('utf8')
-            try {
-              const module = await server.ssrLoadModule(`${route}.ts`)
-              const handler = module.default as (request: unknown, response: unknown) => Promise<void>
-              const response = {
-                status(code: number) {
-                  res.statusCode = code
-                  return response
-                },
-                setHeader(name: string, value: string) {
-                  res.setHeader(name, value)
-                },
-                json(body: unknown) {
-                  if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json')
-                  res.end(JSON.stringify(body))
-                },
-              }
-              // Vercel parses the query into `req.query`; here it stays in the
-              // URL, so the whole URL is handed over and the function reads it.
-              await handler(
-                {
-                  method: req.method,
-                  body: raw,
-                  headers: req.headers,
-                  url: req.originalUrl || req.url,
-                },
-                response,
-              )
-            } catch (error) {
-              res.statusCode = 500
-              res.setHeader('Content-Type', 'application/json')
-              res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'The function threw.' }))
+      // One middleware, matched on the exact path. Mounting per route would make
+      // `/api/rate` swallow `/api/rates`, because connect matches on a prefix.
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split('?')[0]
+        if (!(API_ROUTES as readonly string[]).includes(path)) {
+          next()
+          return
+        }
+
+        const chunks: Uint8Array[] = []
+        req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
+        req.on('end', async () => {
+          const raw = Buffer.concat(chunks).toString('utf8')
+          try {
+            const module = await server.ssrLoadModule(`${path}.ts`)
+            const handler = module.default as (request: unknown, response: unknown) => Promise<void>
+            const response = {
+              status(code: number) {
+                res.statusCode = code
+                return response
+              },
+              setHeader(name: string, value: string) {
+                res.setHeader(name, value)
+              },
+              json(body: unknown) {
+                if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json')
+                res.end(JSON.stringify(body))
+              },
             }
-          })
+            // Vercel parses the query into `req.query`; here it stays in the
+            // URL, so the whole URL is handed over and the function reads it.
+            await handler({ method: req.method, body: raw, headers: req.headers, url: req.url }, response)
+          } catch (error) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'The function threw.' }))
+          }
         })
-      }
+      })
     },
   }
 }
