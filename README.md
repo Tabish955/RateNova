@@ -32,16 +32,20 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 99 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 112 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
 ```
 
-`npm run dev` serves `api/insights.ts` through a small Vite middleware, so the readout can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
+`npm run dev` serves `api/insights.ts` and `api/clock.ts` through a small Vite middleware, so both can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
 
 ## Where the rates come from (maintainer note)
 
 The site reads the daily JSON files published by [currency-api](https://github.com/fawazahmed0/exchange-api) (`@fawazahmed0/currency-api`), which the project documents as 200+ codes, updated daily. Every request falls back from jsDelivr to the project's pages.dev mirror, because the project's own documentation asks clients to do exactly that.
 
+Each daily file is also published under a tag named for its date, so the site asks for today's file first and only falls back to the `latest` alias while today's does not exist yet. The alias is resolved and cached by the CDN and can lag a publication by hours; the dated tag cannot.
+
 The browser talks to the CDN directly. Rates never pass through a server of ours.
+
+"Today" does not come from the visitor's device. `GET /api/clock` returns the server's time, the page keeps the offset, and every dated decision — which file to ask for, whether the newest one is today's, the timestamps on a printed slip — is made from that. A wrong device clock cannot make the page call yesterday's rate today's, and when the newest published day is behind the visitor's day the desk says so: *"Reference rate for 23 Nov 2026 · newest published day; today is 24 Nov"*. A stored copy from before the day's file appeared is re-checked after fifteen minutes rather than three hours.
 
 The interface does not name the upstream project: the method page, footer and converter describe the file as one public daily reference file. This section is the maintainer record of what that file is.
 

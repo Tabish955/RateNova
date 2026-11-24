@@ -55,11 +55,19 @@ function json(data: unknown): Response {
   } as unknown as Response
 }
 
+/** The day the fixtures describe. Every test runs on it, whatever the machine says. */
+export const TEST_NOW = Date.parse('2026-11-23T09:30:00Z')
+export const TEST_TODAY = '2026-11-23'
+
 export type MockOptions = { failRates?: boolean }
 
 export function mockApi(options: MockOptions = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
+
+    // The page checks the server's clock before naming a day; answer with the
+    // suite's fixed date so the rate file it asks for is predictable.
+    if (url.includes('/api/clock')) return json({ now: new Date(TEST_NOW).toISOString(), date: TEST_TODAY })
 
     if (url.includes('currencies.json')) return json(CURRENCIES)
 
@@ -70,8 +78,10 @@ export function mockApi(options: MockOptions = {}) {
       throw new Error('network unavailable')
     }
 
-    const table = tableFor(code, date)
-    return json({ date: date ?? '2026-11-23', [code]: table })
+    // Drift exists to make a series vary day to day; today's own file is exact,
+    // which is what the desk prints.
+    const table = tableFor(code, date === TEST_TODAY ? undefined : date)
+    return json({ date: date ?? TEST_TODAY, [code]: table })
   })
 
   vi.stubGlobal('fetch', fetchMock)

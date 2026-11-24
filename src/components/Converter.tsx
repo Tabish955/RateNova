@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRates } from '../hooks/data'
+import { useToday } from '../hooks/useToday'
+import { serverNow } from '../lib/clock'
 import { copyText } from '../lib/clipboard'
+import { rateAgeNote } from '../lib/freshness'
 import { nameFor, type Currency } from '../lib/currencies'
 import {
   formatAmount,
@@ -68,6 +71,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
   const [toUnit, setToUnit] = useState<MetalUnit>('ozt')
 
   const rates = useRates(from)
+  // Today, from the server's clock rather than the device's, so a wrong device
+  // date cannot make the page call yesterday's file "yesterday" wrongly.
+  const today = useToday()
+  const ageNote = rates.snapshot?.date ? rateAgeNote(rates.snapshot.date, today) : null
   const fromIsMetal = unitKind(from) === 'metal'
   const toIsMetal = unitKind(to) === 'metal'
 
@@ -302,7 +309,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
     note:
       'Reference rate only. Banks, cards and exchange counters add their own spread and fees, ' +
       'so the price you get will differ. Nothing on this slip is a quote or an offer.',
-    footer: `Prepared ${formatDateTimeLocal(Date.now())} with ${BRAND.wordmark}`,
+    footer: `Prepared ${formatDateTimeLocal(serverNow())} with ${BRAND.wordmark}`,
   })
 
   /** Opens the slip, where the currencies on it are chosen before either action. */
@@ -569,7 +576,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
           {missingRate && <span>No rate for {to} today</span>}
 
           {!loading && !failed && rates.snapshot?.date && rate != null && from !== to && (
-            <span className="rate-date">Reference rate for {formatDateLong(rates.snapshot.date)}</span>
+            <span className="rate-date">
+              Reference rate for {formatDateLong(rates.snapshot.date)}
+              {ageNote ? ` · ${ageNote}` : ''}
+            </span>
           )}
 
           {rateLabel && (fromIsMetal || toIsMetal) && (
@@ -673,7 +683,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
           will differ.
         </p>
         <p className="slip-foot">
-          Printed {formatDateTimeLocal(Date.now())} · ratenova
+          Printed {formatDateTimeLocal(serverNow())} · ratenova
         </p>
       </div>
 

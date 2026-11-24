@@ -1,3 +1,4 @@
+import { serverNow, utcToday } from './clock'
 import { dateDaysAgo, isoDate } from './format'
 
 export type RatesFile = {
@@ -94,11 +95,28 @@ export async function fetchCurrencies(signal?: AbortSignal): Promise<Record<stri
   throw lastError instanceof Error ? lastError : new Error('Currency list was unavailable')
 }
 
+/**
+ * The newest published file.
+ *
+ * The `@latest` alias is resolved by the CDN and then cached, so it can still
+ * point at yesterday's version for hours after today's is published. The file
+ * for a given day has a fixed URL the moment it exists, so that is asked for
+ * first — named for the server's UTC day, not the device's — and the alias is
+ * only the fallback for the window before the day's file appears.
+ */
 export async function fetchLatestRates(base: string, signal?: AbortSignal): Promise<RatesFile> {
   const code = base.toLowerCase()
   const path = `currencies/${code}.json`
+  const today = utcToday()
   let lastError: unknown
+
   for (const host of HOSTS) {
+    try {
+      return parseRatesFile(await getJson(host.dated(today, path), signal), code)
+    } catch (error) {
+      lastError = error
+      if (signal?.aborted) break
+    }
     try {
       return parseRatesFile(await getJson(host.latest(path), signal), code)
     } catch (error) {
@@ -106,6 +124,7 @@ export async function fetchLatestRates(base: string, signal?: AbortSignal): Prom
       if (signal?.aborted) break
     }
   }
+
   throw lastError instanceof Error ? lastError : new Error('Rates were unavailable')
 }
 
@@ -164,7 +183,10 @@ export async function fetchHistory(options: HistoryOptions): Promise<HistoryPoin
   for (let offset = days; offset > 0; offset -= step) offsets.push(offset)
   offsets.push(0)
 
-  const dates = offsets.map((offset) => isoDate(dateDaysAgo(offset)))
+  // Dates come from the corrected clock: a device a day behind would otherwise
+  // ask for a series that stops before today.
+  const now = new Date(serverNow())
+  const dates = offsets.map((offset) => isoDate(dateDaysAgo(offset, now)))
   const upperTarget = target.toLowerCase()
   let done = 0
   onProgress?.(0, dates.length)

@@ -7,7 +7,8 @@ vi.mock('../lib/slip-marks', () => ({
   rasteriseMarks: vi.fn(async () => ({})),
 }))
 import { buildCurrencyList } from '../lib/currencies'
-import { CURRENCIES, mockApi } from './fixtures'
+import { resetClock } from '../lib/clock'
+import { CURRENCIES, USD_TABLE, mockApi } from './fixtures'
 
 const currencies = buildCurrencyList(CURRENCIES)
 
@@ -50,6 +51,45 @@ describe('Converter', () => {
     expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
     expect(screen.getAllByText('1 USD = 276.382 PKR').length).toBeGreaterThan(0)
     expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
+  })
+
+  it('says so when the newest published rate is not today', async () => {
+    // Fresh clock state, and a server that is a day ahead of the file on offer.
+    resetClock()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/clock')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ now: '2026-11-24T12:00:00.000Z', date: '2026-11-24' }),
+          } as unknown as Response
+        }
+        // The server is on the 24th; the newest file on offer is dated the 23rd.
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ date: '2026-11-23', usd: USD_TABLE }),
+        } as unknown as Response
+      }),
+    )
+
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+
+    expect(
+      await screen.findByText(/Reference rate for 23 Nov 2026 · newest published day; today is 2[345] Nov/),
+    ).toBeInTheDocument()
+    // The numbers are still the file's own, untouched.
+    expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
+  })
+
+  it('says nothing extra when the rate is today’s', async () => {
+    renderConverter()
+    await screen.findByDisplayValue('27,638.23')
+    expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
   })
 
   it('nudges the amount with the steppers and the arrow keys', async () => {

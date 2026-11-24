@@ -6,6 +6,11 @@ import '@fontsource-variable/libre-franklin'
 import '@fontsource-variable/newsreader/wght.css'
 import '@fontsource-variable/newsreader/wght-italic.css'
 import './styles.css'
+import { syncClock } from './lib/clock'
+
+// Start the clock check before React paints: the first rate request needs to know
+// which calendar day it is, and this is one small same-origin GET.
+void syncClock()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

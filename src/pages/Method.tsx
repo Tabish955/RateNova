@@ -22,6 +22,12 @@ export function MethodPage() {
             to. Nothing here is a live quote, and nothing is modelled or smoothed into shape.
           </p>
           <p>
+            Today comes from this site's own server rather than from your device, so a phone or laptop with the
+            wrong date cannot make yesterday's file look like today's. When the newest published day is behind
+            yours — a morning before the day's figure exists, a weekend, a holiday — the desk says which day it
+            is showing instead of implying it is today's.
+          </p>
+          <p>
             A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no
             spread is added, no fee is added, and nothing is rounded beyond the digits you can see.
           </p>
