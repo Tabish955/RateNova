@@ -9,7 +9,7 @@ import {
   syncClock,
   utcToday,
 } from '../lib/clock'
-import { dayGap, rateAgeNote } from '../lib/freshness'
+import { checkedLabel, dayGap, rateAgeNote } from '../lib/freshness'
 
 const SERVER_NOW = '2026-11-24T09:15:00.000Z'
 
@@ -87,6 +87,17 @@ describe('how old the newest rate is', () => {
   it('says nothing when the rate is today’s, or when today is not trusted', () => {
     expect(rateAgeNote('2026-11-24', '2026-11-24')).toBeNull()
     expect(rateAgeNote('2026-11-23', null)).toBeNull()
+  })
+
+  it('reads off how long ago the page asked', () => {
+    const now = Date.parse('2026-11-24T10:00:00Z')
+
+    expect(checkedLabel(now - 5_000, now)).toBe('checked just now')
+    expect(checkedLabel(now - 8 * 60_000, now)).toBe('checked 8 min ago')
+    expect(checkedLabel(now - 3 * 3_600_000, now)).toBe('checked 3 h ago')
+    expect(checkedLabel(now - 30 * 3_600_000, now)).toBe('checked more than a day ago')
+    // A stored copy from before this feature has no stamp, so nothing is claimed.
+    expect(checkedLabel(undefined, now)).toBeNull()
   })
 
   it('explains a rate that is behind, in the visitor’s day', () => {

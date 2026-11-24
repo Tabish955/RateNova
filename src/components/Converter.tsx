@@ -3,7 +3,7 @@ import { useRates } from '../hooks/data'
 import { useToday } from '../hooks/useToday'
 import { serverNow } from '../lib/clock'
 import { copyText } from '../lib/clipboard'
-import { rateAgeNote } from '../lib/freshness'
+import { checkedLabel, rateAgeNote } from '../lib/freshness'
 import { nameFor, type Currency } from '../lib/currencies'
 import {
   formatAmount,
@@ -74,7 +74,15 @@ export function Converter({ initial, currencies, onChange }: Props) {
   // Today, from the server's clock rather than the device's, so a wrong device
   // date cannot make the page call yesterday's file "yesterday" wrongly.
   const today = useToday()
+  // The "checked ..." stamp is relative, so it is re-read on a slow tick rather
+  // than sitting there claiming "just now" half an hour later.
+  const [, setMinute] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setMinute((value) => value + 1), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const ageNote = rates.snapshot?.date ? rateAgeNote(rates.snapshot.date, today) : null
+  const checked = checkedLabel(rates.snapshot?.checkedAt, serverNow())
   const fromIsMetal = unitKind(from) === 'metal'
   const toIsMetal = unitKind(to) === 'metal'
 
@@ -582,6 +590,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
             </span>
           )}
 
+          {checked && !loading && !failed && (
+            <span className="rate-checked">{checked}</span>
+          )}
+
           {rateLabel && (fromIsMetal || toIsMetal) && (
             <span className="rate-ounce">
               A metal is priced per troy ounce (31.103 g); the weight you pick scales it.
@@ -596,8 +608,9 @@ export function Converter({ initial, currencies, onChange }: Props) {
           )}
 
           {rates.stale && rates.snapshot && (
-            <span className="rate-flag">
-              Stored copy from {formatDateTimeLocal(rates.snapshot.fetchedAt)}
+            <span className="rate-flag" role="status">
+              Could not refresh just now — stored copy from{' '}
+              {formatDateTimeLocal(rates.snapshot.checkedAt ?? rates.snapshot.fetchedAt)}
             </span>
           )}
         </p>

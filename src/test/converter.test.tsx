@@ -53,6 +53,35 @@ describe('Converter', () => {
     expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
   })
 
+  it('uses the newer mirror when the two disagree', async () => {
+    // The reported bug in the shape it was reported: one mirror is a day behind.
+    resetClock()
+    const stale = { date: '2026-11-23', usd: USD_TABLE }
+    const fresh = { date: '2026-11-24', usd: { ...USD_TABLE, pkr: 277.039652 } }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/clock')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ now: '2026-11-24T12:00:00.000Z', date: '2026-11-24' }),
+          } as unknown as Response
+        }
+        const body = url.includes('jsdelivr') ? stale : fresh
+        return { ok: true, status: 200, json: async () => body } as unknown as Response
+      }),
+    )
+
+    renderConverter()
+    // 100 USD at 277.039652, the newer file, not the 276.382 the stale one carries.
+    expect(await screen.findByDisplayValue('27,703.97')).toBeInTheDocument()
+    expect(screen.getByText(/Reference rate for 24 Nov 2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
+  })
+
   it('says so when the newest published rate is not today', async () => {
     // Fresh clock state, and a server that is a day ahead of the file on offer.
     resetClock()
@@ -90,6 +119,8 @@ describe('Converter', () => {
     renderConverter()
     await screen.findByDisplayValue('27,638.23')
     expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
+    // The page still shows that it went and looked.
+    expect(screen.getByText('checked just now')).toBeInTheDocument()
   })
 
   it('nudges the amount with the steppers and the arrow keys', async () => {

@@ -32,7 +32,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 112 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 117 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
 ```
 
 `npm run dev` serves `api/insights.ts` and `api/clock.ts` through a small Vite middleware, so both can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
@@ -41,7 +41,11 @@ npm test           # 112 tests: parsing, marks, converter, table, chart, insight
 
 The site reads the daily JSON files published by [currency-api](https://github.com/fawazahmed0/exchange-api) (`@fawazahmed0/currency-api`), which the project documents as 200+ codes, updated daily. Every request falls back from jsDelivr to the project's pages.dev mirror, because the project's own documentation asks clients to do exactly that.
 
-Each daily file is also published under a tag named for its date, so the site asks for today's file first and only falls back to the `latest` alias while today's does not exist yet. The alias is resolved and cached by the CDN and can lag a publication by hours; the dated tag cannot.
+Each daily file is also published under a tag named for its date, so the site asks for today's file first. The alias that serves "latest" is resolved and then cached by the CDN, and it can keep answering with yesterday's version for hours after today's is published — which is how a page ends up a day behind while a site reading the same files is current.
+
+So the day's file is requested from **both mirrors at once**, and the reply whose own `date` field is the latest wins. The first host to answer does not win, and a stale reply cannot beat a fresh one. When neither mirror has today's file yet, both aliases are asked and compared the same way, with the request scoped to the day (`?d=YYYY-MM-DD`) so a cached reply from yesterday cannot be reused. A manual refresh adds a per-second cache buster on top.
+
+The desk prints when it last looked — *"checked just now"*, then *"checked 8 min ago"* — so a visitor can see the page went and asked, and a failed request says so: *"Could not refresh just now — stored copy from 13:05"*.
 
 The browser talks to the CDN directly. Rates never pass through a server of ours.
 
