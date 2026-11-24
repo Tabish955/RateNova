@@ -27,3 +27,19 @@ export function rateAgeNote(rateDate: string, today: string | null): string | nu
   if (gap === 1) return `newest published day; today is ${formatDateShort(today)}`
   return `newest published day, ${gap} days behind today (${formatDateShort(today)})`
 }
+
+/**
+ * How long ago the page last asked for a rate file. Short and literal: it is the
+ * only visible proof that the site went and looked, which matters when a visitor
+ * suspects it is showing something old.
+ */
+export function checkedLabel(checkedAt: number | undefined, now: number): string | null {
+  if (!checkedAt || !Number.isFinite(checkedAt)) return null
+  const seconds = Math.max(0, (now - checkedAt) / 1000)
+  if (seconds < 90) return 'checked just now'
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `checked ${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `checked ${hours} h ago`
+  return 'checked more than a day ago'
+}

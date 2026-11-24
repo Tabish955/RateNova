@@ -7,34 +7,71 @@ function reply(data: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => data } as unknown as Response
 }
 
+const file = (date: string, pkr = 275.5) => ({ date, usd: { pkr, eur: 0.9 } })
+
+function stub(handler: (url: string) => Response) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => handler(String(input)))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const host = (url: string) => (url.includes('jsdelivr') ? 'jsdelivr' : 'pages')
+
 describe('asking for the newest published day', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('asks for the day\u2019s own file before the moving alias', async () => {
+  it('asks both mirrors for the day’s own file, never the alias, when it exists', async () => {
     const fetchMock = mockApi()
     await fetchLatestRates('usd')
 
-    const first = String(fetchMock.mock.calls[0][0])
-    expect(first).toContain(`@${utcToday()}/v1/currencies/usd.json`)
-    expect(first).not.toContain('@latest')
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]))
+    expect(urls).toHaveLength(2)
+    expect(urls.every((url) => url.includes(`@${utcToday()}`) || url.includes(`/${utcToday()}.`))).toBe(true)
+    expect(urls.some((url) => url.includes('@latest'))).toBe(false)
   })
 
-  it('falls back to the alias while the day\u2019s file is not published yet', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url.includes(`@${utcToday()}`)) return reply({ error: 'not published yet' }, 404)
-      return reply({ date: '2026-11-22', usd: { pkr: 275.5, eur: 0.9 } })
-    })
-    vi.stubGlobal('fetch', fetchMock)
+  it('takes the newer mirror, not the first one to answer', async () => {
+    // The reported bug: one mirror still hands back yesterday's file.
+    const yesterday = '2026-11-22'
+    stub((url) =>
+      host(url) === 'jsdelivr' ? reply(file(yesterday, 999)) : reply(file(utcToday(), 275.5)),
+    )
 
-    const file = await fetchLatestRates('usd')
-    expect(file.date).toBe('2026-11-22')
-    expect(file.rates.pkr).toBeCloseTo(275.5, 6)
+    const result = await fetchLatestRates('usd')
+    expect(result.date).toBe(utcToday())
+    expect(result.rates.pkr).toBeCloseTo(275.5, 6)
+  })
+
+  it('falls back to the aliases when no mirror has today yet, and still takes the newer one', async () => {
+    const fetchMock = stub((url) => {
+      if (url.includes(`@${utcToday()}`) || url.includes(`/${utcToday()}.`)) {
+        return reply({ error: 'not published yet' }, 404)
+      }
+      return host(url) === 'jsdelivr' ? reply(file('2026-11-21', 900)) : reply(file('2026-11-23', 275.5))
+    })
+
+    const result = await fetchLatestRates('usd')
+    expect(result.date).toBe('2026-11-23')
+    expect(result.rates.pkr).toBeCloseTo(275.5, 6)
 
     const urls = fetchMock.mock.calls.map((call) => String(call[0]))
-    expect(urls[0]).toContain(`@${utcToday()}`)
-    expect(urls[1]).toContain('@latest')
+    const aliases = urls.filter((url) => url.includes('latest'))
+    expect(aliases).toHaveLength(2)
+    // Scoped to the day, so a cached alias reply from yesterday cannot answer today.
+    expect(aliases.every((url) => url.includes(`?d=${utcToday()}`))).toBe(true)
+  })
+
+  it('adds a cache buster on a forced refresh', async () => {
+    const fetchMock = mockApi()
+    await fetchLatestRates('usd', undefined, { fresh: true })
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]))
+    expect(urls.every((url) => url.includes('?cb='))).toBe(true)
+  })
+
+  it('reports the failure when nothing answers', async () => {
+    stub(() => reply({ error: 'down' }, 503))
+    await expect(fetchLatestRates('usd')).rejects.toThrow(/Request failed with status 503/)
   })
 })

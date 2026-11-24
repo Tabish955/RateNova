@@ -28,6 +28,12 @@ export function MethodPage() {
             is showing instead of implying it is today's.
           </p>
           <p>
+            Each refresh asks both mirrors of the published files and keeps the newer answer, so one mirror
+            being slow cannot leave the page a day behind. Beside the date the desk prints when it last looked
+            — "checked just now", then "checked 8 min ago" — and if a refresh fails it says that too, rather
+            than passing an old figure off as a current one.
+          </p>
+          <p>
             A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no
             spread is added, no fee is added, and nothing is rounded beyond the digits you can see.
           </p>

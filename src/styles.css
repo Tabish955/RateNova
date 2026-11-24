@@ -1032,6 +1032,12 @@ a:active {
   color: var(--rule-strong);
 }
 
+.rate-checked {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
 .rate-flag {
   color: var(--ink);
   font-weight: 500;

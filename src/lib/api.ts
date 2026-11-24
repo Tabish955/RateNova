@@ -96,34 +96,57 @@ export async function fetchCurrencies(signal?: AbortSignal): Promise<Record<stri
 }
 
 /**
- * The newest published file.
+ * The newest published file, from whichever mirror actually has it.
  *
- * The `@latest` alias is resolved by the CDN and then cached, so it can still
- * point at yesterday's version for hours after today's is published. The file
- * for a given day has a fixed URL the moment it exists, so that is asked for
- * first — named for the server's UTC day, not the device's — and the alias is
- * only the fallback for the window before the day's file appears.
+ * Both mirrors serve the same daily files, and each of them can lag: an alias
+ * like `latest` is resolved and then cached at the edge, so one mirror may keep
+ * answering with yesterday's version for hours after today's is published. Asking
+ * one host and trusting the answer is how a page ends up a day behind while a
+ * neighbour site using the same files is current.
+ *
+ * So the day's own file is requested from every mirror at once and the reply with
+ * the latest date inside it wins — never the first host to answer. Only when no
+ * mirror has today's file yet are the aliases asked, and those are compared the
+ * same way.
  */
-export async function fetchLatestRates(base: string, signal?: AbortSignal): Promise<RatesFile> {
+export async function fetchLatestRates(
+  base: string,
+  signal?: AbortSignal,
+  options: { fresh?: boolean } = {},
+): Promise<RatesFile> {
   const code = base.toLowerCase()
   const path = `currencies/${code}.json`
   const today = utcToday()
+  // A forced refresh asks for a URL no cache has seen; the alias fallback below
+  // is scoped to the day for the same reason, so yesterday's cached alias reply
+  // cannot be handed back for today.
+  const bust = options.fresh === true ? `?cb=${Date.now()}` : ''
   let lastError: unknown
 
-  for (const host of HOSTS) {
+  const attempt = async (url: string): Promise<RatesFile | null> => {
     try {
-      return parseRatesFile(await getJson(host.dated(today, path), signal), code)
+      return parseRatesFile(await getJson(url, signal), code)
     } catch (error) {
       lastError = error
-      if (signal?.aborted) break
-    }
-    try {
-      return parseRatesFile(await getJson(host.latest(path), signal), code)
-    } catch (error) {
-      lastError = error
-      if (signal?.aborted) break
+      if (signal?.aborted) throw error
+      return null
     }
   }
+
+  const newest = (files: Array<RatesFile | null>): RatesFile | null => {
+    const usable = files.filter((file): file is RatesFile => file !== null)
+    if (usable.length === 0) return null
+    return usable.reduce((best, file) => ((file.date || '') > (best.date || '') ? file : best))
+  }
+
+  const todays = await Promise.all(HOSTS.map((host) => attempt(host.dated(today, path) + bust)))
+  const best = newest(todays)
+  if (best && best.date >= today) return best
+
+  const aliasQuery = options.fresh === true ? bust : `?d=${today}`
+  const aliases = await Promise.all(HOSTS.map((host) => attempt(host.latest(path) + aliasQuery)))
+  const fallback = newest([...todays, ...aliases])
+  if (fallback) return fallback
 
   throw lastError instanceof Error ? lastError : new Error('Rates were unavailable')
 }

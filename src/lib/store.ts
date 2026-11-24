@@ -1,5 +1,5 @@
 import { fetchHistory, fetchLatestRates, type HistoryPoint } from './api'
-import { ensureClock, utcToday } from './clock'
+import { ensureClock, serverNow, utcToday } from './clock'
 
 const PREFIX = 'rn.'
 
@@ -63,7 +63,10 @@ export type RatesSnapshot = {
   base: string
   date: string
   rates: Record<string, number>
+  /** Device clock, used for cache expiry only. */
   fetchedAt: number
+  /** When this browser last asked for the file, on the corrected clock. */
+  checkedAt?: number
 }
 
 const RATES_TTL = 3 * 60 * 60 * 1000
@@ -106,12 +109,13 @@ export async function loadRates(
 
   const request = (async (): Promise<LoadedRates> => {
     try {
-      const file = await fetchLatestRates(code, signal)
+      const file = await fetchLatestRates(code, signal, { fresh: force })
       const snapshot: RatesSnapshot = {
         base: file.base,
         date: file.date,
         rates: file.rates,
         fetchedAt: Date.now(),
+        checkedAt: serverNow(),
       }
       ratesMemory.set(code, snapshot)
       writeLocal(key, snapshot)
