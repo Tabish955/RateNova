@@ -32,10 +32,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 117 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 138 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
 ```
 
-`npm run dev` serves `api/insights.ts` and `api/clock.ts` through a small Vite middleware, so both can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
+`npm run dev` serves `api/insights.ts`, `api/clock.ts` and `api/rates.ts` through a small Vite middleware, so all three can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
 
 ## Where the rates come from (maintainer note)
 
@@ -43,15 +43,31 @@ The site reads the daily JSON files published by [currency-api](https://github.c
 
 Each daily file is also published under a tag named for its date, so the site asks for today's file first. The alias that serves "latest" is resolved and then cached by the CDN, and it can keep answering with yesterday's version for hours after today's is published — which is how a page ends up a day behind while a site reading the same files is current.
 
-So the day's file is requested from **both mirrors at once**, and the reply whose own `date` field is the latest wins. The first host to answer does not win, and a stale reply cannot beat a fresh one. When neither mirror has today's file yet, both aliases are asked and compared the same way, with the request scoped to the day (`?d=YYYY-MM-DD`) so a cached reply from yesterday cannot be reused. A manual refresh adds a per-second cache buster on top.
+So the day's file is requested from **three independent mirrors at once** — jsDelivr, the project's Cloudflare host and unpkg — and the reply whose own `date` field is the latest wins. The first host to answer does not win, and a stale reply cannot beat a fresh one. When no mirror has today's file yet, the aliases are asked and compared the same way, with the request scoped to the day (`?d=YYYY-MM-DD`) so a cached reply from yesterday cannot be reused. A manual refresh adds a per-second cache buster on top.
 
-The desk prints when it last looked — *"checked just now"*, then *"checked 8 min ago"* — so a visitor can see the page went and asked, and a failed request says so: *"Could not refresh just now — stored copy from 13:05"*.
+The page also asks **our own endpoint**, `/api/rates`, in the same breath. `api/rates.ts` runs the identical comparison on Vercel's network (`src/lib/rate-source.ts` is shared by both, so the two paths cannot drift), and returns the winning file with its provenance. Two independent answers, one from the visitor's network and one from ours, mean a single stale cache — at a CDN edge, on the visitor's line, or in a function instance — cannot hold the page back.
 
-The browser talks to the CDN directly. Rates never pass through a server of ours.
+The publish times matter as much as the dates. Over the fifty-five days to 24 Nov 2026 the day's file appeared at a median of 05:30 UTC, usually between 05:30 and 07:30, and on 24 Nov it landed at 09:23. Until it lands, yesterday's file is the newest one that exists — so a figure can legitimately change mid-morning, and the desk says which day it is showing rather than implying it is today's.
+
+That endpoint is also the receipt. Opened in a browser it prints, in order: a sentence naming the pair, the figure, the day the file belongs to and the minute we looked; the whole table; then one line per mirror with its status, the date inside its reply and how long it took; then the deploy the function is running. Nothing is cached (`Cache-Control: no-store`). The desk links to it as *"check the raw rate"*, so a figure can always be traced to the thing that produced it:
+
+```
+https://ratenova.vercel.app/api/rates?base=USD&target=PKR
+```
+
+The desk prints when it last looked — *"checked just now"*, then *"checked 8 min ago"* — the mirror that answered (*"via unpkg"*), and a failed request says so: *"Could not refresh just now — stored copy from 13:05"*. The footer carries the deployed commit, so "am I looking at the release I was told about" has an answer on the page itself.
+
+The browser still talks to the CDNs directly as well; the endpoint is a second, independent path rather than a proxy in front of them.
 
 "Today" does not come from the visitor's device. `GET /api/clock` returns the server's time, the page keeps the offset, and every dated decision — which file to ask for, whether the newest one is today's, the timestamps on a printed slip — is made from that. A wrong device clock cannot make the page call yesterday's rate today's, and when the newest published day is behind the visitor's day the desk says so: *"Reference rate for 23 Nov 2026 · newest published day; today is 24 Nov"*. A stored copy from before the day's file appeared is re-checked after fifteen minutes rather than three hours.
 
 The interface does not name the upstream project: the method page, footer and converter describe the file as one public daily reference file. This section is the maintainer record of what that file is.
+
+## Asking the other app
+
+`LOVABLE.md` holds a paste-ready brief for the Lovable project that reports different figures from
+the same published files: it asks for one upstream URL, one raw body, and one public read-only
+endpoint, and it asks for no key of any kind. Nothing in this repository depends on that app.
 
 ## The AI insights endpoint
 

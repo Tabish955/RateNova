@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { COMMIT } from '../lib/build'
 import { Logo } from './Logo'
 
 export function Footer() {
@@ -29,6 +30,9 @@ export function Footer() {
             Refreshed whenever you open the site. Your pair and pinned codes are stored on this device. No account, no
             analytics. <Link to="/privacy">What that means</Link>.
           </p>
+          {/* Which deploy is on screen. If this does not match the release you were
+              told about, the browser is showing an older build. */}
+          <p className="footer-small footer-build">Build {COMMIT}</p>
         </div>
       </div>
     </footer>

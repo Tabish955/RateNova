@@ -594,6 +594,23 @@ export function Converter({ initial, currencies, onChange }: Props) {
             <span className="rate-checked">{checked}</span>
           )}
 
+          {rates.snapshot?.source && !loading && !failed && (
+            <span className="rate-source">via {rates.snapshot.source}</span>
+          )}
+
+          {/* The receipt: our own endpoint, opened raw in a new tab, so a visitor
+              can see the file, its date and what each mirror answered. */}
+          {!loading && !failed && rate != null && from !== to && !fromIsMetal && !toIsMetal && (
+            <a
+              className="rate-verify"
+              href={`/api/rates?base=${from}&target=${to}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              check the raw rate ↗
+            </a>
+          )}
+
           {rateLabel && (fromIsMetal || toIsMetal) && (
             <span className="rate-ounce">
               A metal is priced per troy ounce (31.103 g); the weight you pick scales it.
