@@ -47,7 +47,8 @@ export function MethodPage() {
             of JSON. It opens with a sentence naming the pair, the figure, the day the file belongs to and the
             minute we looked, then the whole table, then one line per mirror with its status, its date and how
             long it took, and the deploy the check ran on. Nothing in it is cached. Anyone who doubts a figure
-            can open it in a tab and read the working.
+            can open it in a tab and read the working. The same check for a single pair, in five
+            fields, is <code>/api/rate?from=USD&amp;to=PKR</code>.
           </p>
           <p>
             A conversion is one multiplication. The day's rate for the pair is applied to the amount you type: no

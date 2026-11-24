@@ -1,0 +1,83 @@
+/**
+ * One pair, one figure, five fields: the compact twin of `/api/rates`.
+ *
+ * This exists so a number can be compared without reading a table. It answers
+ * the shape another site's diagnostic endpoint can be held to — the date the file
+ * carries, the rate itself, the host that supplied it, when we looked, and the
+ * exact URL that produced it — so two services can be put side by side, field by
+ * field, from a phone or a terminal.
+ *
+ *   /api/rate?from=USD&to=PKR
+ *
+ * It runs the same comparison as the page: every mirror asked at once, the reply
+ * with the latest date wins, ties to the preferred mirror. Nothing is cached, and
+ * `upstreamUrl` can be opened in a tab to see the published file itself.
+ */
+
+import { collectNewest } from '../src/lib/rate-source'
+import {
+  beginJson,
+  commitStamp,
+  firstValue,
+  readQuery,
+  serverGetJson,
+  type ApiRequest,
+  type ApiResponse,
+} from '../src/lib/rate-http'
+
+const CODE = /^[a-z0-9]{2,12}$/i
+const TIMEOUT_MS = 8_000
+
+const getJson = serverGetJson(TIMEOUT_MS)
+
+export default async function handler(req: ApiRequest, res: ApiResponse) {
+  beginJson(res)
+
+  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
+    res.status(405).json({ error: 'Use GET.' })
+    return
+  }
+
+  const query = readQuery(req)
+  const from = (firstValue(query.from) || firstValue(query.base) || 'usd').toLowerCase()
+  const to = (firstValue(query.to) || firstValue(query.target)).toLowerCase()
+
+  if (!CODE.test(from) || !CODE.test(to)) {
+    res.status(400).json({ error: 'from and to must be currency codes, like USD and PKR.' })
+    return
+  }
+
+  const checkedAt = new Date().toISOString()
+  const today = checkedAt.slice(0, 10)
+  const collected = await collectNewest({ base: from, today, fresh: firstValue(query.fresh) === '1', getJson })
+
+  if (!collected.file) {
+    res.status(502).json({
+      date: null,
+      rate: null,
+      source: null,
+      fetchedAt: checkedAt,
+      upstreamUrl: null,
+      from,
+      to,
+      error: collected.error instanceof Error ? collected.error.message : 'No mirror answered.',
+      mirrors: collected.reports,
+    })
+    return
+  }
+
+  const rate = collected.file.rates[to]
+  res.status(200).json({
+    date: collected.file.date,
+    rate: typeof rate === 'number' ? rate : null,
+    source: collected.source,
+    fetchedAt: checkedAt,
+    upstreamUrl: collected.url,
+    from,
+    to,
+    /** Today as the server sees it, so a lagging file can be told from a broken one. */
+    today,
+    behind: collected.file.date < today,
+    commit: commitStamp(),
+  })
+}

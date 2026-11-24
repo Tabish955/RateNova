@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import handler from '../../api/rates'
+import pairHandler from '../../api/rate'
 
 /** The endpoint dates its reply from the real clock, so the suite does the same. */
 const utcToday = () => new Date().toISOString().slice(0, 10)
@@ -10,7 +11,10 @@ type Sent = {
   body: Record<string, unknown>
 }
 
-function call(request: { method?: string; url?: string; query?: Record<string, string> } = {}) {
+function call(
+  request: { method?: string; url?: string; query?: Record<string, string> } = {},
+  endpoint: typeof handler = handler,
+) {
   const sent: Sent = { status: 0, headers: {}, body: {} }
   const response = {
     status(code: number) {
@@ -25,7 +29,7 @@ function call(request: { method?: string; url?: string; query?: Record<string, s
     },
   }
 
-  return Promise.resolve(handler({ method: 'GET', ...request }, response)).then(() => sent)
+  return Promise.resolve(endpoint({ method: 'GET', ...request }, response)).then(() => sent)
 }
 
 function reply(data: unknown, status = 200) {
@@ -122,5 +126,63 @@ describe('/api/rates', () => {
     const sent = await call({ url: '/' })
     expect(sent.body.base).toBe('usd')
     expect(sent.body.rate).toBeNull()
+  })
+})
+
+describe('/api/rate, the one-pair twin', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('answers with the five fields another service can be compared against', async () => {
+    stubUpstreams((url) =>
+      url.includes('unpkg') ? reply(file(utcToday(), 277.039652)) : reply(file('2026-11-22', 276.382289)),
+    )
+
+    const sent = await call({ url: '/?from=USD&to=PKR' }, pairHandler as unknown as typeof handler)
+
+    expect(sent.status).toBe(200)
+    expect(sent.headers['Cache-Control']).toBe('no-store, max-age=0')
+    expect(sent.body).toMatchObject({
+      date: utcToday(),
+      rate: 277.039652,
+      source: 'unpkg',
+      from: 'usd',
+      to: 'pkr',
+      behind: false,
+    })
+    expect(`${sent.body.upstreamUrl}`).toContain('unpkg')
+    expect(`${sent.body.upstreamUrl}`).toContain(utcToday())
+    expect(`${sent.body.fetchedAt}`).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  it('accepts the base/target spelling as well, so both endpoints agree', async () => {
+    stubUpstreams(() => reply(file(utcToday(), 277.039652)))
+
+    const sent = await call({ url: '/?base=USD&target=PKR' }, pairHandler as unknown as typeof handler)
+    expect(sent.status).toBe(200)
+    expect(sent.body.rate).toBeCloseTo(277.039652, 6)
+  })
+
+  it('refuses a missing pair, a bad code and anything that is not a read', async () => {
+    stubUpstreams(() => reply(file(utcToday(), 277.039652)))
+
+    const missing = await call({ url: '/?from=USD' }, pairHandler as unknown as typeof handler)
+    expect(missing.status).toBe(400)
+
+    const bad = await call({ url: '/?from=USD&to=<b>' }, pairHandler as unknown as typeof handler)
+    expect(bad.status).toBe(400)
+
+    const post = await call({ method: 'POST', url: '/?from=USD&to=PKR' }, pairHandler as unknown as typeof handler)
+    expect(post.status).toBe(405)
+  })
+
+  it('says so plainly when no mirror answered, rather than inventing a figure', async () => {
+    stubUpstreams(() => reply({ error: 'down' }, 503))
+
+    const sent = await call({ url: '/?from=USD&to=PKR' }, pairHandler as unknown as typeof handler)
+    expect(sent.status).toBe(502)
+    expect(sent.body).toMatchObject({ date: null, rate: null, source: null })
+    expect((sent.body.mirrors as unknown[]).length).toBe(6)
   })
 })

@@ -76,7 +76,9 @@ https://ratenova.vercel.app/api/rates?base=USD&target=PKR
 
 It opens with a sentence — the pair, the figure, the day the file belongs to, the minute we
 looked — then the whole table, then one line per mirror with its status, its date and its
-duration, then the deploy the check ran on. Nothing in it is cached. If that page says
+duration, then the deploy the check ran on. The same check in five fields, which is the shape
+asked for in item 7 above, is `https://ratenova.vercel.app/api/rate?from=USD&to=PKR`: `date`,
+`rate`, `source`, `fetchedAt`, `upstreamUrl`. Nothing in it is cached. If that page says
 `2026-11-24` and `277.039652` while the desk says `276.382`, the data is not the problem and the
 answer is in the browser path; if it says `276.382` too, the mirrors themselves are lagging and
 Lovable's upstream URL is the missing piece.

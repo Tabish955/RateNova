@@ -32,7 +32,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 138 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 142 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
 ```
 
 `npm run dev` serves `api/insights.ts`, `api/clock.ts` and `api/rates.ts` through a small Vite middleware, so all three can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
@@ -53,6 +53,12 @@ That endpoint is also the receipt. Opened in a browser it prints, in order: a se
 
 ```
 https://ratenova.vercel.app/api/rates?base=USD&target=PKR
+```
+
+Its compact twin answers one pair in five fields — `date`, `rate`, `source`, `fetchedAt`, `upstreamUrl` — which is what another service's diagnostic endpoint can be compared against field by field, from a phone:
+
+```
+https://ratenova.vercel.app/api/rate?from=USD&to=PKR
 ```
 
 The desk prints when it last looked — *"checked just now"*, then *"checked 8 min ago"* — the mirror that answered (*"via unpkg"*), and a failed request says so: *"Could not refresh just now — stored copy from 13:05"*. The footer carries the deployed commit, so "am I looking at the release I was told about" has an answer on the page itself.

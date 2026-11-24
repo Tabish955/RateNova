@@ -72,6 +72,8 @@ export type CollectedRates = {
   file: RatesFile | null
   /** The mirror whose reply won, or null when nothing could be read. */
   source: string | null
+  /** The exact URL that produced the winning file, so it can be opened and checked. */
+  url: string | null
   /** Every attempt made, in order. This is the record a visitor can read. */
   reports: MirrorReport[]
   /** Why the last attempt failed, kept so a caller can say what went wrong. */
@@ -130,7 +132,7 @@ export async function collectNewest(options: {
   const path = `currencies/${code}.json`
   const bust = fresh ? `?cb=${now()}` : ''
   const reports: MirrorReport[] = []
-  const winners: Array<{ file: RatesFile; mirror: string }> = []
+  const winners: Array<{ file: RatesFile; mirror: string; url: string }> = []
   let lastError: unknown
 
   const attempt = async (mirror: Mirror, phase: MirrorReport['phase'], url: string): Promise<void> => {
@@ -141,7 +143,7 @@ export async function collectNewest(options: {
       report.ok = true
       report.status = 200
       report.date = file.date || null
-      winners.push({ file, mirror: mirror.name })
+      winners.push({ file, mirror: mirror.name, url })
     } catch (error) {
       lastError = error
       report.status = statusFromError(error)
@@ -152,8 +154,8 @@ export async function collectNewest(options: {
   }
 
   /** Latest date wins. A tie keeps the earlier mirror, which is the preferred one. */
-  const newest = (): { file: RatesFile; mirror: string } | null =>
-    winners.reduce<{ file: RatesFile; mirror: string } | null>(
+  const newest = (): { file: RatesFile; mirror: string; url: string } | null =>
+    winners.reduce<{ file: RatesFile; mirror: string; url: string } | null>(
       (best, entry) =>
         !best || (entry.file.date || '') > (best.file.date || '') ? entry : best,
       null,
@@ -163,14 +165,14 @@ export async function collectNewest(options: {
 
   const dated = newest()
   if (dated && dated.file.date >= today) {
-    return { file: dated.file, source: dated.mirror, reports, error: null }
+    return { file: dated.file, source: dated.mirror, url: dated.url, reports, error: null }
   }
 
   const aliasQuery = fresh ? bust : `?d=${today}`
   await Promise.all(MIRRORS.map((mirror) => attempt(mirror, 'alias', mirror.latest(path) + aliasQuery)))
 
   const best = newest()
-  if (best) return { file: best.file, source: best.mirror, reports, error: null }
+  if (best) return { file: best.file, source: best.mirror, url: best.url, reports, error: null }
 
-  return { file: null, source: null, reports, error: lastError }
+  return { file: null, source: null, url: null, reports, error: lastError }
 }
