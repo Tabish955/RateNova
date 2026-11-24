@@ -121,6 +121,13 @@ export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** The calendar day after an ISO date. Used to ask whether the next day's file exists yet. */
+export function nextDay(iso: string): string {
+  const parsed = Date.parse(`${iso}T00:00:00Z`)
+  if (!Number.isFinite(parsed)) return iso
+  return new Date(parsed + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}
+
 export function dateDaysAgo(days: number, from = new Date()): Date {
   const date = new Date(from.getTime())
   date.setUTCDate(date.getUTCDate() - days)

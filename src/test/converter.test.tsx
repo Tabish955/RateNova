@@ -8,7 +8,7 @@ vi.mock('../lib/slip-marks', () => ({
 }))
 import { buildCurrencyList } from '../lib/currencies'
 import { resetClock } from '../lib/clock'
-import { CURRENCIES, USD_TABLE, mockApi } from './fixtures'
+import { CURRENCIES, TEST_NOW, TEST_TODAY, USD_TABLE, mockApi } from './fixtures'
 
 const currencies = buildCurrencyList(CURRENCIES)
 
@@ -131,6 +131,63 @@ describe('Converter', () => {
     expect(link).toHaveAttribute('href', '/api/rates?base=USD&target=PKR')
     expect(link).toHaveAttribute('target', '_blank')
     expect(screen.getByText('via jsDelivr')).toBeInTheDocument()
+  })
+
+  it('moves to a newly published day without a reload', async () => {
+    // Yesterday's file is on screen; the watch answers the moment today's exists.
+    let held = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/clock')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ now: new Date(TEST_NOW).toISOString(), date: TEST_TODAY }),
+          } as unknown as Response
+        }
+        if (url.startsWith('/api/rates')) {
+          return { ok: false, status: 404, json: async () => ({}) } as unknown as Response
+        }
+        if (url.startsWith('/api/watch')) {
+          held += 1
+          if (held > 1) {
+            return new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+            })
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              changed: true,
+              base: 'usd',
+              date: TEST_TODAY,
+              rates: USD_TABLE,
+              source: 'probe',
+            }),
+          } as unknown as Response
+        }
+        // Every mirror still has yesterday's file.
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ date: '2026-11-22', usd: { ...USD_TABLE, pkr: 270 } }),
+        } as unknown as Response
+      }),
+    )
+
+    renderConverter()
+
+    expect(await screen.findByDisplayValue('27,000.00')).toBeInTheDocument()
+    expect(screen.getByText(/newest published day; today is 23 Nov/)).toBeInTheDocument()
+
+    // The new day arrives over the watch, and the desk follows it in place.
+    expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
+    expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
+    expect(screen.getByText('checked just now')).toBeInTheDocument()
   })
 
   it('nudges the amount with the steppers and the arrow keys', async () => {
