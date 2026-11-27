@@ -1,3 +1,4 @@
+// @ts-nocheck — this file is deliberately plain JavaScript: see the note below.
 /**
  * The server's own clock.
  *
@@ -12,14 +13,14 @@
  * read beyond the method, no store.
  */
 
-type ApiRequest = { method?: string }
-type ApiResponse = {
-  status(code: number): ApiResponse
-  setHeader(name: string, value: string): void
-  json(body: unknown): void
-}
+/*
+ * Plain JavaScript syntax only, and no imports: the deployer parses this file as
+ * JavaScript to decide what to upload. Vercel accepts a TypeScript entrypoint, but
+ * its tracer does not strip types before parsing, so annotations here would quietly
+ * cost the function its imports. See the top of `api/rates.ts`.
+ */
 
-export default function handler(req: ApiRequest, res: ApiResponse) {
+export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store, max-age=0')
 

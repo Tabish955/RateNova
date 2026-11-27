@@ -1,3 +1,4 @@
+// @ts-nocheck — this file is deliberately plain JavaScript: see the note below.
 /**
  * The rate endpoint: the page's own answer to "what is the newest published rate".
  *
@@ -19,18 +20,28 @@
  *
  * If every mirror is unreachable the function says so with a 502 and still lists
  * the attempts, because a failed check is evidence too.
+ *
+ * ── Why this file carries no type annotations ────────────────────────────────
+ * Vercel decides which files to upload with a function by parsing the entrypoint
+ * as plain JavaScript, then following its imports. It does not strip types first:
+ * a single annotation, `import type` line or `as` cast makes the entrypoint
+ * unparseable, the tracer finds no imports, and the deployed function ships
+ * without the modules it needs — every request then dies with
+ * FUNCTION_INVOCATION_FAILED, while the same code works perfectly in `npm run dev`
+ * and in the tests, which resolve modules with Vite instead.
+ *
+ * So the rule for everything under `api/` is: plain JavaScript syntax only, and
+ * relative imports spelled with the `.js` extension (that is the name the file has
+ * once Vercel has compiled it). The logic itself lives in `src/lib`, in full
+ * TypeScript, and is imported from here.
+ *
+ * `npm test` re-runs the deployer's own tracer and loads the resulting bundle, so
+ * a type annotation creeping back into this file fails the build rather than the
+ * live site.
  */
 
-import { MIRRORS, collectNewest, type MirrorReport } from '../src/lib/rate-source'
-import {
-  beginJson,
-  commitStamp,
-  firstValue,
-  readQuery,
-  serverGetJson,
-  type ApiRequest,
-  type ApiResponse,
-} from '../src/lib/rate-http'
+import { MIRRORS, collectNewest } from '../src/lib/rate-source.js'
+import { beginJson, commitStamp, firstValue, readQuery, serverGetJson } from '../src/lib/rate-http.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 /** Vercel's default function limit is 10 s; leave the reply time inside it. */
@@ -39,15 +50,8 @@ const TIMEOUT_MS = 8_000
 const getJson = serverGetJson(TIMEOUT_MS)
 const COMMIT = commitStamp()
 
-function describe(options: {
-  base: string
-  target: string
-  date: string | null
-  source: string | null
-  checkedAt: string
-  today: string
-  rate: number | undefined
-}): string {
+/** The one sentence that opens the reply, in the order a person reads it. */
+function describe(options) {
   const { base, target, date, source, checkedAt, today, rate } = options
   // Codes are held in lower case; they are read in capitals.
   const pair = target ? `${base.toUpperCase()} → ${target.toUpperCase()}` : base.toUpperCase()
@@ -57,7 +61,7 @@ function describe(options: {
   return `Newest published ${pair}${figure}, from the file dated ${date} (${source}), checked ${checkedAt}.${lag}`
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+export default async function handler(req, res) {
   beginJson(res)
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
@@ -111,7 +115,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     /** True when the newest published file is behind today, which is not an error. */
     behind: file.date < today,
     source,
-    mirrors: collected.reports as MirrorReport[],
+    mirrors: collected.reports,
     rates: file.rates,
     /** Every mirror this function knows how to ask. */
     checked: MIRRORS.map((mirror) => mirror.name),

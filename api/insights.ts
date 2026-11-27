@@ -1,6 +1,7 @@
-import { insightStats, localInsight, type InsightStats, type SeriesPoint } from '../src/lib/insight-core'
-import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, sameOpening } from '../src/lib/insight-prompt'
-import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/insight-guard'
+// @ts-nocheck — this file is deliberately plain JavaScript: see the note below.
+import { insightStats, localInsight } from '../src/lib/insight-core.js'
+import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, sameOpening } from '../src/lib/insight-prompt.js'
+import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/insight-guard.js'
 
 /**
  * The AI insights endpoint.
@@ -17,6 +18,11 @@ import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/ins
  * in Vercel (Settings → Environment Variables, Production and Preview) and in a
  * local .env file for `npm run dev`. No key is ever written into this file, so
  * nothing secret can be committed, pushed or copied out of the repository.
+ *
+ * Plain JavaScript syntax only, with `.js` on every relative import — the deployer
+ * parses this entrypoint as JavaScript to decide which modules to upload, and a
+ * type annotation here would leave the deployed function without `src/lib`. The
+ * reasoning is set out at the top of `api/rates.ts`.
  */
 
 /** Everything below is a switch you can leave alone. */
@@ -27,42 +33,27 @@ const TIMEOUT = 12000
 const CACHE_TTL = 10 * 60 * 1000
 const CACHE_LIMIT = 300
 
-type ApiRequest = {
-  method?: string
-  body?: unknown
-  headers?: Record<string, string | string[] | undefined>
-}
-type ApiResponse = {
-  status(code: number): ApiResponse
-  setHeader(name: string, value: string): void
-  json(body: unknown): void
-}
-
-type Payload = {
-  base: string
-  target: string
-  range: string
-  points: SeriesPoint[]
-  fresh: boolean
-  /** Rotates the shape of the readout. Regenerate sends a new one. */
-  variant: number
-}
-
-type Attempt = { ok: true; text: string } | { ok: false; reason: string }
+/*
+ * Shapes, spelled out because this file carries no TypeScript:
+ *
+ *   payload:  { base, target, range, points: [{ date, rate }, ...], fresh, variant }
+ *             `variant` rotates the shape of the readout; Regenerate sends a new one.
+ *   attempt:  { ok: true, text } or { ok: false, reason }
+ */
 
 const CODE = /^[a-z0-9]{2,12}$/i
-const cache = new Map<string, { text: string; at: number }>()
+const cache = new Map()
 /** The last readout written for a pair and window, so a repeat can be caught. */
-const recent = new Map<string, string>()
+const recent = new Map()
 
 const FORMATTER = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
 
-function formatForNote(value: number): string {
+function formatForNote(value) {
   return FORMATTER.format(value)
 }
 
-function parseBody(raw: unknown): Payload | null {
-  let body: unknown = raw
+function parseBody(raw) {
+  let body = raw
   if (typeof raw === 'string') {
     try {
       body = JSON.parse(raw)
@@ -71,7 +62,7 @@ function parseBody(raw: unknown): Payload | null {
     }
   }
   if (!body || typeof body !== 'object') return null
-  const candidate = body as Record<string, unknown>
+  const candidate = body
   const base = typeof candidate.base === 'string' ? candidate.base.trim() : ''
   const target = typeof candidate.target === 'string' ? candidate.target.trim() : ''
   const range = typeof candidate.range === 'string' ? candidate.range.slice(0, 24) : ''
@@ -82,10 +73,10 @@ function parseBody(raw: unknown): Payload | null {
   if (!CODE.test(base) || !CODE.test(target) || !points) return null
   if (points.length < 2 || points.length > MAX_POINTS) return null
 
-  const clean: SeriesPoint[] = []
+  const clean = []
   for (const point of points) {
     if (!point || typeof point !== 'object') return null
-    const { date, rate } = point as Record<string, unknown>
+    const { date, rate } = point
     if (typeof date !== 'string' || !isCalendarDate(date)) return null
     if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return null
     if (rate > 1e12) return null
@@ -97,7 +88,7 @@ function parseBody(raw: unknown): Payload | null {
   return { base: base.toUpperCase(), target: target.toUpperCase(), range, points: clean, fresh, variant }
 }
 
-function remember(key: string, text: string): void {
+function remember(key, text) {
   if (cache.size >= CACHE_LIMIT) {
     const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at)[0]
     if (oldest) cache.delete(oldest[0])
@@ -106,7 +97,7 @@ function remember(key: string, text: string): void {
 }
 
 /** One call to Groq's OpenAI-compatible chat endpoint. Never throws. */
-async function askGroq(system: string, user: string): Promise<Attempt> {
+async function askGroq(system, user) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT)
   try {
@@ -141,7 +132,7 @@ async function askGroq(system: string, user: string): Promise<Attempt> {
       return { ok: false, reason: `The model returned ${response.status}.` }
     }
 
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> }
+    const data = await response.json()
     const raw = data.choices?.[0]?.message?.content
     if (typeof raw !== 'string') return { ok: false, reason: 'The model sent no text.' }
 
@@ -156,7 +147,7 @@ async function askGroq(system: string, user: string): Promise<Attempt> {
   }
 }
 
-function cacheKey(payload: Payload, stats: InsightStats): string {
+function cacheKey(payload, stats) {
   return [
     payload.base,
     payload.target,
@@ -168,11 +159,11 @@ function cacheKey(payload: Payload, stats: InsightStats): string {
   ].join('|')
 }
 
-function windowKey(payload: Payload, stats: InsightStats): string {
+function windowKey(payload, stats) {
   return [payload.base, payload.target, payload.range, stats.last.date, stats.last.rate.toFixed(6)].join('|')
 }
 
-function noteAnswer(key: string, text: string): void {
+function noteAnswer(key, text) {
   if (recent.size >= CACHE_LIMIT) {
     const oldest = recent.keys().next().value
     if (oldest) recent.delete(oldest)
@@ -180,7 +171,7 @@ function noteAnswer(key: string, text: string): void {
   recent.set(key, text)
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
 
@@ -244,7 +235,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const window = windowKey(payload, stats)
   const previous = recent.get(window)
-  const judge = (text: string): string | null => {
+  const judge = (text) => {
     const problem = insightProblem(text, context)
     if (problem) return problem
     // Same opening as the last one shown for this pair: the reader would think

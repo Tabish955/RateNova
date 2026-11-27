@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Converter } from '../components/Converter'
@@ -182,11 +182,20 @@ describe('Converter', () => {
 
     expect(await screen.findByDisplayValue('27,000.00')).toBeInTheDocument()
     expect(screen.getByText(/newest published day; today is 23 Nov/)).toBeInTheDocument()
+    // Being behind is not left as a fact: the desk says when the missing file is due.
+    // The line arrives with the clock, a tick after the figure, and the desk re-renders
+    // as the watch talks to it — so it is re-queried rather than held by reference.
+    await waitFor(() => {
+      expect(screen.getByText(/The 23 Nov file/)).toBeInTheDocument()
+      expect(screen.getByText(/your time/)).toBeInTheDocument()
+    })
 
     // The new day arrives over the watch, and the desk follows it in place.
     expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
     expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
     expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
+    // Once the file is here there is nothing to wait for, so the line goes.
+    expect(screen.queryByText(/The 23 Nov file/)).not.toBeInTheDocument()
     expect(screen.getByText('checked just now')).toBeInTheDocument()
   })
 

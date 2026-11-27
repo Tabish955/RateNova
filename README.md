@@ -24,6 +24,7 @@ Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart 
 - **A rate sheet, not cards.** Sortable columns, CSV download, pinned comparisons, and a search that understands codes and names.
 - **A chart built for seven and thirty days.** 7D and 30D windows over a smoothed line with a gradient under it, dotted rules, a marker on the latest point, and a strip of daily moves so the quiet days are visible next to the loud ones.
 - **It moves when the file moves.** A page left open holds one request that asks the mirrors for the day *after* the one on screen, four times a second. The moment the publisher writes it, the table, the date line and the figure change together — no reload, no waiting for a refresh, and no visible flicker. An idle tab costs one held request per twenty seconds, not a poll a second.
+- **It says when the next file is due.** Showing yesterday's rate on a morning when that is simply what has been published looks broken, however right it is. So when the newest published day is behind the visitor's day, the desk adds a line naming the missing file and the window it is expected in — *"The 25 Nov file: due between 10:03 AM and 12:02 PM your time (GMT+5) — usually around 10:32 AM"* — and says so differently once the window is open (*due any moment*) or past (*late … this page is listening*). The times are the measured spread of the publisher's own history, and they are printed in the reader's zone on the corrected clock, so a phone in Karachi reads 10:03 where a laptop in New York reads 00:03 for the same instants.
 - **Honest states.** Loading, empty, stale and error each say what happened. A stored copy is labelled with the date it was stored.
 
 ## Run it
@@ -33,10 +34,20 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 152 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme
+npm test           # 162 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 ```
 
-`npm run dev` serves `api/insights.ts`, `api/clock.ts` and `api/rates.ts` through a small Vite middleware, so all three can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
+`npm run dev` serves the five functions in `api/` — `insights`, `clock`, `rates`, `rate` and `watch` — through a small Vite middleware, so all of them can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
+
+## Why `api/` is plain JavaScript (maintainer note)
+
+The five files in `api/` carry no type annotations, no `import type` and no `as` casts, and every relative import in them ends in `.js`. That is not a style choice; it is the only way a multi-file function survives deployment.
+
+Vercel assembles each function by parsing the entrypoint **as plain JavaScript**, following its imports, and only then compiling what it found. A single annotation makes that parse fail, and the failure is silent: the entrypoint itself is still uploaded, the modules it imports are not, and every request to the endpoint dies as `500 FUNCTION_INVOCATION_FAILED`. Nothing local reproduces it, because `npm run dev` and the test suite resolve the same files with Vite, which strips types happily.
+
+`tests/deploy-bundle.test.ts` therefore does what the deployer does — trace with `@vercel/nft`, compile each traced file to `.js` under the name Vercel gives it, and load each handler in a bare Node process from that bundle alone. Reintroducing a type annotation in `api/` fails that test with the same `ERR_MODULE_NOT_FOUND` the live site showed.
+
+The logic stays in `src/lib`, in full TypeScript; only the handler shells are plain. `api/clock.ts` has no imports at all, so it answers even if the tracer ever stops finding things again.
 
 ## Where the rates come from (maintainer note)
 
@@ -48,7 +59,9 @@ So the day's file is requested from **three independent mirrors at once** — js
 
 The page also asks **our own endpoint**, `/api/rates`, in the same breath. `api/rates.ts` runs the identical comparison on Vercel's network (`src/lib/rate-source.ts` is shared by both, so the two paths cannot drift), and returns the winning file with its provenance. Two independent answers, one from the visitor's network and one from ours, mean a single stale cache — at a CDN edge, on the visitor's line, or in a function instance — cannot hold the page back.
 
-The publish times matter as much as the dates. Over the fifty-five days to 24 Nov 2026 the day's file appeared at a median of 05:30 UTC, usually between 05:30 and 07:30, and on 24 Nov it landed at 09:23. Until it lands, yesterday's file is the newest one that exists — so a figure can legitimately change mid-morning, and the desk says which day it is showing rather than implying it is today's.
+The publish times matter as much as the dates. The day's file is never live at midnight: measured over the sixty published days to 27 Nov 2026, it appeared at 04:08 UTC one day in ten, 05:03 a quarter of the time, 05:32 at the median, 06:05 three days in four, 07:02 nine days in ten, and as late as 09:23. In Pakistan (UTC+5, no daylight saving) that is 09:08 to 12:02, usually about 10:32, occasionally after 14:00. Until it lands, yesterday's file is the newest one that exists — so a figure can legitimately change mid-morning, and the desk says which day it is showing rather than implying it is today's.
+
+Those minutes are the only numbers in the arrival line, kept as `PUBLISH_UTC` in `src/lib/freshness.ts` (a quarter, the median, nine in ten). They are instants, not times of day: `arrivalNote` formats them in the reader's zone with `Intl`, so one window reads as 10:03–12:02 in Karachi, 00:03–02:02 in New York and 05:03–07:02 in London in winter. The zone comes from the browser because a zone is a place, not a clock; the *instant* it is rendered against comes from `/api/clock`, never from the device.
 
 That endpoint is also the receipt. Opened in a browser it prints, in order: a sentence naming the pair, the figure, the day the file belongs to and the minute we looked; the whole table; then one line per mirror with its status, the date inside its reply and how long it took; then the deploy the function is running. Nothing is cached (`Cache-Control: no-store`). The desk links to it as *"check the raw rate"*, so a figure can always be traced to the thing that produced it:
 
@@ -68,7 +81,7 @@ The desk prints when it last looked — *"checked just now"*, then *"checked 8 m
 
 The browser still talks to the CDNs directly as well; the endpoint is a second, independent path rather than a proxy in front of them.
 
-"Today" does not come from the visitor's device. `GET /api/clock` returns the server's time, the page keeps the offset, and every dated decision — which file to ask for, whether the newest one is today's, the timestamps on a printed slip — is made from that. A wrong device clock cannot make the page call yesterday's rate today's, and when the newest published day is behind the visitor's day the desk says so: *"Reference rate for 23 Nov 2026 · newest published day; today is 24 Nov"*. A stored copy from before the day's file appeared is re-checked after fifteen minutes rather than three hours.
+"Today" does not come from the visitor's device. `GET /api/clock` returns the server's time, the page keeps the offset, and every dated decision — which file to ask for, whether the newest one is today's, when the next file is due, the timestamps on a printed slip — is made from that. A wrong device clock cannot make the page call yesterday's rate today's, and when the newest published day is behind the visitor's day the desk says which day it is showing and when the next one is expected: *"Reference rate for 23 Nov 2026 · newest published day; today is 24 Nov"*, then *"The 24 Nov file: due between 10:03 AM and 12:02 PM your time (GMT+5) — usually around 10:32 AM"*. A stored copy from before the day's file appeared is re-checked after fifteen minutes rather than three hours.
 
 The interface does not name the upstream project: the method page, footer and converter describe the file as one public daily reference file. This section is the maintainer record of what that file is.
 

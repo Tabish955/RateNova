@@ -1,3 +1,4 @@
+// @ts-nocheck — this file is deliberately plain JavaScript: see the note below.
 /**
  * One pair, one figure, five fields: the compact twin of `/api/rates`.
  *
@@ -12,25 +13,22 @@
  * It runs the same comparison as the page: every mirror asked at once, the reply
  * with the latest date wins, ties to the preferred mirror. Nothing is cached, and
  * `upstreamUrl` can be opened in a tab to see the published file itself.
+ *
+ * Plain JavaScript syntax only, with `.js` on every relative import: Vercel uploads
+ * the modules a function needs by parsing this entrypoint as JavaScript, so a type
+ * annotation here would leave the deployed function without `src/lib`. The reasons
+ * are set out at the top of `api/rates.ts`.
  */
 
-import { collectNewest } from '../src/lib/rate-source'
-import {
-  beginJson,
-  commitStamp,
-  firstValue,
-  readQuery,
-  serverGetJson,
-  type ApiRequest,
-  type ApiResponse,
-} from '../src/lib/rate-http'
+import { collectNewest } from '../src/lib/rate-source.js'
+import { beginJson, commitStamp, firstValue, readQuery, serverGetJson } from '../src/lib/rate-http.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 const TIMEOUT_MS = 8_000
 
 const getJson = serverGetJson(TIMEOUT_MS)
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+export default async function handler(req, res) {
   beginJson(res)
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
