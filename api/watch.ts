@@ -1,3 +1,4 @@
+// @ts-nocheck — this file is deliberately plain JavaScript: see the note below.
 /**
  * Watching for the next published day.
  *
@@ -20,17 +21,9 @@
  * without a second round trip.
  */
 
-import { MIRRORS, collectNewest, parseRatesFile, type RatesFile } from '../src/lib/rate-source'
-import {
-  beginJson,
-  commitStamp,
-  firstValue,
-  readQuery,
-  serverGetJson,
-  type ApiRequest,
-  type ApiResponse,
-} from '../src/lib/rate-http'
-import { nextDay } from '../src/lib/format'
+import { MIRRORS, collectNewest, parseRatesFile } from '../src/lib/rate-source.js'
+import { beginJson, commitStamp, firstValue, readQuery, serverGetJson } from '../src/lib/rate-http.js'
+import { nextDay } from '../src/lib/format.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -48,7 +41,7 @@ const PROBE_MIRRORS = MIRRORS.filter((mirror) => mirror.name !== 'unpkg')
 const probeJson = serverGetJson(PROBE_TIMEOUT_MS)
 const fullJson = serverGetJson(FULL_TIMEOUT_MS)
 
-function sleep(ms: number): Promise<void> {
+function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)))
 }
 
@@ -56,7 +49,7 @@ function sleep(ms: number): Promise<void> {
  * Ask every fast mirror for the day after `since`, with a cache buster.
  * Returns the newest reply that actually carries a later date.
  */
-async function probe(base: string, after: string, signal?: AbortSignal): Promise<RatesFile | null> {
+async function probe(base, after, signal) {
   const path = `currencies/${base}.json`
   const bust = `?cb=${Date.now()}`
 
@@ -70,7 +63,7 @@ async function probe(base: string, after: string, signal?: AbortSignal): Promise
     }),
   )
 
-  let best: RatesFile | null = null
+  let best = null
   for (const file of replies) {
     if (!file) continue
     if (!best || (file.date || '') > (best.date || '')) best = file
@@ -78,7 +71,7 @@ async function probe(base: string, after: string, signal?: AbortSignal): Promise
   return best
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+export default async function handler(req, res) {
   beginJson(res)
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
@@ -105,7 +98,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let probes = 0
   let checked = false
 
-  const answer = (file: RatesFile, via: 'probe' | 'check') => {
+  const answer = (file, via) => {
     res.status(200).json({
       changed: true,
       base,

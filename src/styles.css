@@ -1032,6 +1032,15 @@ a:active {
   color: var(--rule-strong);
 }
 
+/* The arrival line takes a row of its own: it is a sentence, and a sentence
+   wrapped between two figures is read as part of the figures. */
+.rate-arrival {
+  flex-basis: 100%;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .rate-checked,
 .rate-source {
   color: var(--ink-soft);

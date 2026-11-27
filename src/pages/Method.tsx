@@ -28,10 +28,13 @@ export function MethodPage() {
             is showing instead of implying it is today's.
           </p>
           <p>
-            The day's own file is not published at midnight. In the last two months it has landed between 05:30
-            and 07:30 UTC on a normal day (10:30–12:30 in Pakistan), and later than that on some days. Before it
+            The day's own file is not published at midnight. Measured over the sixty published days to 27 Nov
+            2026, it appeared a quarter of the time by 05:03 UTC, most often around 05:32, nine days in ten by
+            07:02, and as late as 09:23. In Pakistan that is 10:03 to 12:02, usually about 10:32. Before it
             lands, yesterday's file is genuinely the newest one published, and the desk says so rather than
-            guessing. That is why a figure can change in the middle of the morning with nothing having gone wrong.
+            guessing — then adds when the next one is expected, in your own time, on a clock taken from this
+            site rather than from your device. That is why a figure can change in the middle of the morning with
+            nothing having gone wrong.
           </p>
           <p>
             Each refresh asks the day's own dated file from three independent mirrors of the published package —

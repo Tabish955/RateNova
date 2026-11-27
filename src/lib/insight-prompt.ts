@@ -11,7 +11,10 @@
  * arithmetic readout, which is always true.
  */
 
-import { windowFacts, type InsightStats, type SeriesPoint, type WindowFacts } from './insight-core'
+// The `.js` extension is what the compiled file is called on the server; see the
+// note at the top of `api/rates.ts`. Types stay in their own statement.
+import { windowFacts } from './insight-core.js'
+import type { InsightStats, SeriesPoint, WindowFacts } from './insight-core.js'
 
 /**
  * Angles the brief can take.

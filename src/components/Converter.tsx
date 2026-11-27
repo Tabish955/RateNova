@@ -3,7 +3,7 @@ import { useRates } from '../hooks/data'
 import { useToday } from '../hooks/useToday'
 import { serverNow } from '../lib/clock'
 import { copyText } from '../lib/clipboard'
-import { checkedLabel, rateAgeNote } from '../lib/freshness'
+import { arrivalNote, checkedLabel, rateAgeNote } from '../lib/freshness'
 import { nameFor, type Currency } from '../lib/currencies'
 import {
   formatAmount,
@@ -82,6 +82,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
     return () => window.clearInterval(timer)
   }, [])
   const ageNote = rates.snapshot?.date ? rateAgeNote(rates.snapshot.date, today) : null
+  // When the newest published file is behind the visitor's own date, say when the
+  // next one is due — in their time, on the corrected clock. `today` is null until
+  // the server's time is known, and the note stays silent rather than guessing.
+  const arrival = rates.snapshot?.date ? arrivalNote(rates.snapshot.date, today, serverNow()) : null
   const checked = checkedLabel(rates.snapshot?.checkedAt, serverNow())
   const fromIsMetal = unitKind(from) === 'metal'
   const toIsMetal = unitKind(to) === 'metal'
@@ -588,6 +592,10 @@ export function Converter({ initial, currencies, onChange }: Props) {
               Reference rate for {formatDateLong(rates.snapshot.date)}
               {ageNote ? ` · ${ageNote}` : ''}
             </span>
+          )}
+
+          {arrival && !loading && !failed && rate != null && from !== to && (
+            <span className="rate-arrival">{arrival}</span>
           )}
 
           {checked && !loading && !failed && (

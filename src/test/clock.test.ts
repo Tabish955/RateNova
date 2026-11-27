@@ -9,7 +9,7 @@ import {
   syncClock,
   utcToday,
 } from '../lib/clock'
-import { checkedLabel, dayGap, rateAgeNote } from '../lib/freshness'
+import { PUBLISH_UTC, arrivalNote, checkedLabel, dayGap, nextArrival, rateAgeNote } from '../lib/freshness'
 
 const SERVER_NOW = '2026-11-24T09:15:00.000Z'
 
@@ -105,5 +105,96 @@ describe('how old the newest rate is', () => {
     expect(rateAgeNote('2026-11-20', '2026-11-24')).toBe(
       'newest published day, 4 days behind today (24 Nov)',
     )
+  })
+})
+
+/**
+ * The arrival line is the one place where three separate things can be wrong at
+ * once: the wrong instant, the right instant in the wrong zone, or a confident
+ * answer built on an untrusted clock. Each is checked here, and the zones are
+ * compared against the same formatter rather than against a string that depends
+ * on which ICU data this machine has.
+ */
+describe('when the next rate file is due', () => {
+  const local = (at: number, timeZone: string) =>
+    new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone,
+    }).format(new Date(at))
+
+  it('opens a quarter of the way in, names the median, and closes at nine in ten', () => {
+    const arrival = nextArrival('2026-11-25', Date.parse('2026-11-25T04:00:00Z'))
+    expect(arrival).not.toBeNull()
+    expect(arrival?.from).toBe(Date.parse('2026-11-25T05:03:00Z'))
+    expect(arrival?.usual).toBe(Date.parse('2026-11-25T05:32:00Z'))
+    expect(arrival?.by).toBe(Date.parse('2026-11-25T07:02:00Z'))
+    expect(PUBLISH_UTC.from).toBeLessThan(PUBLISH_UTC.usual)
+    expect(PUBLISH_UTC.usual).toBeLessThan(PUBLISH_UTC.by)
+  })
+
+  it('knows whether the window has opened, is open, or has passed', () => {
+    expect(nextArrival('2026-11-25', Date.parse('2026-11-25T05:02:00Z'))?.state).toBe('later')
+    expect(nextArrival('2026-11-25', Date.parse('2026-11-25T05:03:00Z'))?.state).toBe('now')
+    expect(nextArrival('2026-11-25', Date.parse('2026-11-25T07:02:00Z'))?.state).toBe('now')
+    expect(nextArrival('2026-11-25', Date.parse('2026-11-25T07:03:00Z'))?.state).toBe('late')
+  })
+
+  it('says nothing when there is nothing to wait for, or no trusted today', () => {
+    const now = Date.parse('2026-11-25T04:00:00Z')
+    expect(arrivalNote('2026-11-25', '2026-11-25', now)).toBeNull()
+    expect(arrivalNote('2026-11-24', null, now)).toBeNull()
+    expect(arrivalNote('2026-11-24', '2026-11-25', Number.NaN)).toBeNull()
+  })
+
+  it('names the missing file and the window in the reader’s own zone', () => {
+    // 25 Nov in Karachi is 24 Nov, 19:00 UTC: the window is still ahead.
+    const now = Date.parse('2026-11-24T19:00:00Z')
+    const note = arrivalNote('2026-11-24', '2026-11-25', now, 'Asia/Karachi')
+
+    expect(note).toContain('The 25 Nov file')
+    expect(note).toContain('due between')
+    expect(note).toContain('your time')
+    expect(note).toContain('usually around')
+    expect(note).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'Asia/Karachi'))
+    expect(note).toContain(local(Date.parse('2026-11-25T07:02:00Z'), 'Asia/Karachi'))
+    expect(note).toContain(local(Date.parse('2026-11-25T05:32:00Z'), 'Asia/Karachi'))
+  })
+
+  it('reads the same instants differently in different zones', () => {
+    const now = Date.parse('2026-11-24T19:00:00Z')
+    const karachi = arrivalNote('2026-11-24', '2026-11-25', now, 'Asia/Karachi')
+    const utc = arrivalNote('2026-11-24', '2026-11-25', now, 'UTC')
+    const newYork = arrivalNote('2026-11-24', '2026-11-25', now, 'America/New_York')
+
+    expect(karachi).not.toBe(utc)
+    expect(utc).not.toBe(newYork)
+    // Pakistan has no daylight saving: the window is 10:03–12:02 on the clock.
+    expect(karachi).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'Asia/Karachi'))
+    expect(utc).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'UTC'))
+    expect(newYork).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'America/New_York'))
+  })
+
+  it('says the file is due any moment, then that it is late', () => {
+    const inside = arrivalNote('2026-11-24', '2026-11-25', Date.parse('2026-11-25T06:00:00Z'), 'Asia/Karachi')
+    expect(inside).toContain('due any moment')
+    expect(inside).toContain('usually around')
+
+    const late = arrivalNote('2026-11-24', '2026-11-25', Date.parse('2026-11-25T09:00:00Z'), 'Asia/Karachi')
+    expect(late).toContain('is late')
+    expect(late).toContain('listening')
+    // A late file is still given its window: the reader wants the usual time, not blame.
+    expect(late).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'Asia/Karachi'))
+    expect(late).toContain(local(Date.parse('2026-11-25T07:02:00Z'), 'Asia/Karachi'))
+  })
+
+  it('waits for the window that is still coming when the reader’s day runs ahead of UTC', () => {
+    // 03:00 on 25 Nov in Karachi is 22:00 on 24 Nov in UTC. The 25 Nov file is the
+    // one being waited for, and its window has not opened yet — even though the
+    // 24 Nov window is long gone.
+    const note = arrivalNote('2026-11-24', '2026-11-25', Date.parse('2026-11-24T22:00:00Z'), 'Asia/Karachi')
+    expect(note).toContain('due between')
+    expect(note).not.toContain('is late')
+    expect(note).toContain(local(Date.parse('2026-11-25T05:03:00Z'), 'Asia/Karachi'))
   })
 })

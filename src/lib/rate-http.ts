@@ -6,7 +6,9 @@
  * disagree about how a parameter is read or how upstream is asked.
  */
 
-import type { GetJson } from './rate-source'
+// Type-only: erased on the way out, but spelled the way the compiled file is
+// named, so nothing in a deployed function depends on extension resolution.
+import type { GetJson } from './rate-source.js'
 
 export type ApiRequest = {
   method?: string
