@@ -160,6 +160,18 @@ describe('resolving one country and fuel', () => {
     expect(evidenceTime(fresher)).toBeGreaterThan(evidenceTime(older))
   })
 
+  it('does not discount a price that took effect this morning', () => {
+    // NOW is 09:00 on 10 December; this price became effective at midnight.
+    const verdict = resolve([row({ effectiveDate: '2026-12-10' })])
+    expect(verdict.resolution.confidence).toBeCloseTo(0.94, 2)
+    expect(verdict.resolution.status).toBe<VerificationStatus>('official')
+  })
+
+  it('does discount one announced for tomorrow', () => {
+    const verdict = resolve([row({ effectiveDate: '2026-12-11' })])
+    expect(verdict.resolution.confidence).toBeCloseTo(0.89, 2)
+  })
+
   it('discounts confirmation without touching the figure', () => {
     const alone = resolve([row()])
     const withSecond = resolve([row(), row({ source: 'autoones-pk', price: 314 })])
