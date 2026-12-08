@@ -131,6 +131,32 @@ export function createMemoryStore(seed?: { rows?: StoredRow[]; version?: number 
         }))
     },
 
+    async seedHistory(source: string, observations: SourceObservation[]) {
+      const taken = new Set(rows.map((row) => `${row.fuel}|${row.effectiveDate ?? ''}`))
+      let inserted = 0
+      for (const observation of observations) {
+        const key = `${observation.fuel}|${observation.effectiveDate ?? ''}`
+        if (taken.has(key)) continue
+        taken.add(key)
+        rows.push({
+          ...observation,
+          source,
+          priceUsd: null,
+          usdRate: null,
+          usdRateDate: null,
+          usdRateAt: null,
+          verifiedAt: observation.retrievedAt,
+          status: observation.official ? 'official' : 'single',
+          confidence: 0,
+          current: false,
+          supersededAt: observation.retrievedAt,
+        })
+        inserted += 1
+      }
+      if (inserted) version += 1
+      return { inserted }
+    },
+
     async logRun(run: ProviderRun) {
       runs.push(run)
       if (runs.length > RUN_CAP) runs.splice(0, runs.length - RUN_CAP)

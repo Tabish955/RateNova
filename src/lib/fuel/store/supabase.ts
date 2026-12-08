@@ -268,6 +268,49 @@ export function createSupabaseStore(env: Record<string, string | undefined> = re
       }))
     },
 
+    async seedHistory(source: string, observations: SourceObservation[]) {
+      if (!observations.length) return { inserted: 0 }
+
+      // What is already stored for these countries, so a second run writes nothing and
+      // a seeded row can never collide with the current one for the same day.
+      const countries = [...new Set(observations.map((row) => row.country))]
+      const stored = await request<Row[]>(
+        `${ROWS}?select=fuel,effective_date&country=in.(${countries.join(',')})&limit=${PAGE}`,
+      )
+      const taken = new Set((stored ?? []).map((row) => `${row.fuel}|${(row.effective_date as string | null) ?? ''}`))
+
+      const now = new Date().toISOString()
+      const inserts: Row[] = []
+      for (const observation of observations) {
+        const key = `${observation.fuel}|${observation.effectiveDate ?? ''}`
+        if (taken.has(key)) continue
+        taken.add(key)
+        inserts.push({
+          ...toRow(
+            {
+              ...observation,
+              source,
+              priceUsd: null,
+              usdRate: null,
+              usdRateDate: null,
+              usdRateAt: null,
+              verifiedAt: observation.retrievedAt,
+              status: observation.official ? 'official' : 'single',
+              confidence: 0,
+            },
+            false,
+          ),
+          superseded_at: now,
+        })
+      }
+      if (!inserts.length) return { inserted: 0 }
+
+      await request<void>(ROWS, { method: 'POST', body: JSON.stringify(inserts) })
+      const next = (await version().catch(() => 0)) + 1
+      await writeMeta('version', String(next))
+      return { inserted: inserts.length }
+    },
+
     async logRun(run: ProviderRun) {
       await request<void>(RUNS, {
         method: 'POST',

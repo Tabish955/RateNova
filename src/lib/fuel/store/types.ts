@@ -52,6 +52,18 @@ export type FuelStore = {
   apply(source: string, observations: SourceObservation[], convert: UsdConverter): Promise<ApplyResult>
   /** Newest-first rows for one country and fuel, current one included. */
   history(country: string, fuel?: string, limit?: number): Promise<HistoryRow[]>
+  /**
+   * Writes past prices a provider publishes an archive of, as superseded rows.
+   *
+   * This is the one place history arrives without a change being observed: a store
+   * that was created yesterday has nothing to draw a 90 day chart from, and a price
+   * that moves once a month would leave the window empty for weeks. Rows written here
+   * are never current, never carry a USD figure (the rate on the day is not known),
+   * and never replace the one current row per provider, country and fuel. Rows whose
+   * country, fuel and effective date are already stored are skipped, so running it
+   * twice costs nothing.
+   */
+  seedHistory(source: string, observations: SourceObservation[]): Promise<{ inserted: number }>
   logRun(run: ProviderRun): Promise<void>
   runs(source?: string, limit?: number): Promise<ProviderRun[]>
   /** True when this caller now holds the lock. */

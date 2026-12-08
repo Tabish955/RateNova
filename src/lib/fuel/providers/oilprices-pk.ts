@@ -25,6 +25,7 @@ import { normaliseUnit, perLitre } from '../units.js'
 import { countryName } from '../countries.js'
 
 const URL = 'https://oilprices.pk/api/latest'
+const HISTORY_URL = 'https://oilprices.pk/api/price-history'
 
 export const OILPRICES_META: SourceMeta = {
   id: 'oilprices-pk',
@@ -82,9 +83,83 @@ export function oilpricesFromPayload(payload: unknown, retrievedAt: string): Sou
   return out
 }
 
+type HistoryPayload = Array<{
+  effectiveDate?: string
+  product?: string
+  pricePkr?: number
+  unit?: string
+}>
+
+/**
+ * The archive, as a series of notified prices.
+ *
+ * The endpoint carries every notification back to 2015, one row per product per
+ * effective date, with the OGRA document id. Two rules make it drawable rather than
+ * noisy: only the requested window is kept, and a notification that repeated the
+ * previous price is folded into the one before it, because a chart of daily
+ * confirmations would be a flat line with ninety dots on it. The date kept is the
+ * first day the price was in force, which is what "took effect" has always meant here.
+ */
+export function oilpricesHistoryFromPayload(
+  payload: unknown,
+  options: { days: number; now: number },
+): SourceObservation[] {
+  if (!Array.isArray(payload)) return []
+  const cutoff = new Date(options.now - options.days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const retrievedAt = new Date(options.now).toISOString()
+
+  const byFuel = new Map<string, Array<{ date: string; price: number; unit: string; grade: string }>>()
+  for (const entry of payload as HistoryPayload) {
+    const date = typeof entry?.effectiveDate === 'string' ? entry.effectiveDate.slice(0, 10) : ''
+    if (!date || date < cutoff) continue
+    const name = typeof entry?.product === 'string' ? entry.product : ''
+    const price = entry?.pricePkr
+    if (!name || typeof price !== 'number' || !Number.isFinite(price) || price <= 0) continue
+    const mapping = OILPRICES_PRODUCTS.find((product) => product.match.test(name))
+    if (!mapping) continue
+    const unit = normaliseUnit(typeof entry.unit === 'string' ? entry.unit : 'litre')
+    const bucket = byFuel.get(mapping.fuel)
+    const point = { date, price, unit, grade: mapping.grade }
+    if (bucket) bucket.push(point)
+    else byFuel.set(mapping.fuel, [point])
+  }
+
+  const out: SourceObservation[] = []
+  for (const [fuel, points] of byFuel) {
+    const ordered = [...points].sort((a, b) => a.date.localeCompare(b.date))
+    let previous: number | null = null
+    for (const point of ordered) {
+      if (previous !== null && previous === point.price) continue
+      previous = point.price
+      out.push({
+        country: 'PK',
+        countryName: countryName('PK'),
+        fuel: fuel as SourceObservation['fuel'],
+        grade: point.grade,
+        price: point.price,
+        currency: 'PKR',
+        unit: point.unit,
+        pricePerLitre: perLitre(point.price, point.unit),
+        definition: 'regulated',
+        source: OILPRICES_META.id,
+        sourceUrl: HISTORY_URL,
+        observedAt: null,
+        effectiveDate: point.date,
+        retrievedAt,
+        official: true,
+      })
+    }
+  }
+  return out
+}
+
 export const oilpricesPk: Provider = {
   meta: OILPRICES_META,
+  historyCountry: 'PK',
   async fetchAll(ctx: ProviderContext) {
     return oilpricesFromPayload(await ctx.getJson(URL), new Date(ctx.now).toISOString())
+  },
+  async fetchHistory(ctx: ProviderContext, options: { days: number }) {
+    return oilpricesHistoryFromPayload(await ctx.getJson(HISTORY_URL), { days: options.days, now: ctx.now })
   },
 }

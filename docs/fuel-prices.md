@@ -168,8 +168,19 @@ last 30 days") rather than drawn as a line or padded with interpolation. Points 
 dates a price took effect, joined by straight segments; the table underneath lists them.
 
 History is only as deep as the store behind it. With Supabase configured, every change is
-kept as a superseded row, so the window fills in from the first day the sweep ran. On the
-in-memory store there is no history to draw, and the page says so.
+kept as a superseded row. A store that is younger than the window is filled once from a
+provider that publishes its own archive: OilPrices.pk carries every OGRA notification
+back to 2015 with the document id, so the last 120 days of Pakistan's notified prices can
+be written as history on the first sweep. Those rows are never current, never carry a
+dollar figure (the rate on that day is not known), and a notification that repeated the
+previous price is folded into the day the price started, which is what "took effect"
+means here. The archive is fetched only while the stored series is thin, so it is one
+request, once.
+
+Countries whose provider publishes today's figure and nothing else start their history
+when their price first moves, and the page says exactly that rather than drawing a line
+through a single point. On the in-memory store there is no history at all, and the page
+says so.
 
 ## Live updates
 

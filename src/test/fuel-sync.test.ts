@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryStore } from '../lib/fuel/store/memory'
 import { setStore } from '../lib/fuel/store'
 import { providerState, resetSyncState, runSync, usdConverter } from '../lib/fuel/sync'
-import { OILPRICES_META, oilpricesFromPayload } from '../lib/fuel/providers/oilprices-pk'
+import { OILPRICES_META, oilpricesFromPayload, oilpricesHistoryFromPayload } from '../lib/fuel/providers/oilprices-pk'
 import { AUTOONES_META, autoonesFromPayload } from '../lib/fuel/providers/autoones-pk'
 import { OPENVAN_META, openvanFromPayload } from '../lib/fuel/providers/openvan'
 import { resolvedPrices } from '../lib/fuel/query'
@@ -295,5 +295,90 @@ describe('the store', () => {
     await new Promise((resolve) => setTimeout(resolve, 25))
     const second = await store.lock('fuel-sync', 'live-instance', 10_000)
     expect(second).not.toBeNull()
+  })
+})
+
+describe('the archive behind a young store', () => {
+  const ARCHIVE = [
+    { effectiveDate: '2015-07-01', product: 'Petrol (Motor Spirit)', pricePkr: 64.94, unit: 'litre' },
+    { effectiveDate: '2026-11-20', product: 'Petrol (Motor Spirit)', pricePkr: 300, unit: 'litre' },
+    { effectiveDate: '2026-11-21', product: 'Petrol (Motor Spirit)', pricePkr: 313, unit: 'litre' },
+    { effectiveDate: '2026-11-22', product: 'Petrol (Motor Spirit)', pricePkr: 313, unit: 'litre' },
+    { effectiveDate: '2026-11-23', product: 'Petrol (Motor Spirit)', pricePkr: 310, unit: 'litre' },
+    { effectiveDate: '2026-12-01', product: 'Petrol (Motor Spirit)', pricePkr: 312, unit: 'litre' },
+    { effectiveDate: '2026-12-08', product: 'Petrol (Motor Spirit)', pricePkr: 315, unit: 'litre' },
+    { effectiveDate: '2026-11-25', product: 'High Speed Diesel (HSD)', pricePkr: 341, unit: 'litre' },
+    { effectiveDate: '2026-11-26', product: 'High Speed Diesel (HSD)', pricePkr: 341, unit: 'litre' },
+    { effectiveDate: '2026-12-01', product: 'Rocket fuel', pricePkr: 9, unit: 'litre' },
+  ]
+
+  it('keeps the window, folds a repeated price into the day it started, and skips unknown products', () => {
+    const rows = oilpricesHistoryFromPayload(ARCHIVE, { days: 120, now: NOW })
+    const petrol = rows.filter((row) => row.fuel === 'petrol_regular')
+    expect(petrol.map((row) => row.effectiveDate)).toEqual([
+      '2026-11-20',
+      '2026-11-21',
+      '2026-11-23',
+      '2026-12-01',
+      '2026-12-08',
+    ])
+    expect(petrol.map((row) => row.price)).toEqual([300, 313, 310, 312, 315])
+
+    // A notification that repeated yesterday's price is the same claim, dated twice.
+    const diesel = rows.filter((row) => row.fuel === 'diesel')
+    expect(diesel.map((row) => row.effectiveDate)).toEqual(['2026-11-25'])
+
+    // Eleven years of archive is not this window, and an unknown product is not guessed at.
+    expect(rows.every((row) => (row.effectiveDate ?? '') >= '2026-08-11')).toBe(true)
+    expect(rows.find((row) => row.price === 9)).toBeUndefined()
+    expect(rows.every((row) => row.official)).toBe(true)
+  })
+
+  it('fills an empty store with history that is never mistaken for today', async () => {
+    const store = createMemoryStore()
+    const archive = {
+      ...oilprices,
+      historyCountry: 'PK',
+      fetchHistory: async (ctx: any, options: { days: number }) =>
+        oilpricesHistoryFromPayload(ARCHIVE, { days: options.days, now: ctx.now }),
+    }
+
+    await runSync({ store, providers: [archive as Provider], getJson: fakeGetJson() as any, now: NOW })
+
+    const history = await store.history('PK', 'petrol_regular', 50)
+    const dates = history.map((row) => row.effectiveDate)
+    expect(dates).toContain('2026-11-20')
+    expect(dates).toContain('2026-11-21')
+
+    // The current row is still the notified one, and the archive did not become current.
+    const current = (await store.current('PK')).filter((row) => row.fuel === 'petrol_regular')
+    expect(current).toHaveLength(1)
+    expect(current[0].price).toBe(315)
+    expect(current[0].effectiveDate).toBe('2026-12-08')
+
+    // History carries no dollar figure: the rate on a past day is not known.
+    const seeded = history.find((row) => row.effectiveDate === '2026-11-20')
+    expect(seeded?.priceUsd).toBeNull()
+    expect(seeded?.source).toBe('oilprices-pk')
+  })
+
+  it('does not fetch the archive again once the series has depth', async () => {
+    const store = createMemoryStore()
+    let calls = 0
+    const archive = {
+      ...oilprices,
+      historyCountry: 'PK',
+      fetchHistory: async (ctx: any, options: { days: number }) => {
+        calls += 1
+        return oilpricesHistoryFromPayload(ARCHIVE, { days: options.days, now: ctx.now })
+      },
+    }
+
+    await runSync({ store, providers: [archive as Provider], getJson: fakeGetJson() as any, now: NOW })
+    expect(calls).toBe(1)
+
+    resetSyncState()
+    await runSync({ store, providers: [archive as Provider], getJson: fakeGetJson() as any, now: NOW + 20 * 60 * 1000 })
+    expect(calls).toBe(1)
   })
 })
