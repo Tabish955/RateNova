@@ -204,20 +204,31 @@ export function runSync(options: SyncOptions): Promise<SyncOutcome> {
 const BACKFILL_DAYS = 120
 const BACKFILL_MIN_POINTS = 6
 
-async function backfillHistory(
+async function providersNeedingHistory(
   providers: Provider[],
   store: FuelStore,
-  ctx: ProviderContext,
   only?: string,
-): Promise<number> {
-  let inserted = 0
+): Promise<Provider[]> {
+  const needing: Provider[] = []
   for (const provider of providers) {
     if (!provider.fetchHistory || !provider.historyCountry) continue
     if (only && provider.historyCountry !== only) continue
     try {
       const stored = await store.history(provider.historyCountry, undefined, 400)
       const dates = new Set(stored.map((row) => row.effectiveDate).filter(Boolean))
-      if (dates.size >= BACKFILL_MIN_POINTS) continue
+      if (dates.size < BACKFILL_MIN_POINTS) needing.push(provider)
+    } catch {
+      // An unreadable store is not a reason to fetch an archive that may not be needed.
+    }
+  }
+  return needing
+}
+
+async function backfillHistory(providers: Provider[], store: FuelStore, ctx: ProviderContext): Promise<number> {
+  let inserted = 0
+  for (const provider of providers) {
+    if (!provider.fetchHistory) continue
+    try {
       const points = await provider.fetchHistory(ctx, { days: BACKFILL_DAYS })
       inserted += (await store.seedHistory(provider.meta.id, points)).inserted
     } catch {
@@ -240,7 +251,11 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
     return options.force ? true : isDue(provider.meta.id, provider.meta.refreshMs, now)
   })
 
-  if (!due.length) {
+  // A young store needs its archive filled even when every provider was read a minute
+  // ago, so this is checked before the interval test rather than after it.
+  const needingHistory = await providersNeedingHistory(candidates, store, country)
+
+  if (!due.length && !needingHistory.length) {
     return { ran: false, reason: 'every provider is inside its own interval', runs: [], changed: 0, refreshed: 0, unchanged: 0 }
   }
 
@@ -321,9 +336,12 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
       outcome.unchanged += unchanged
     }
 
-    await backfillHistory(due, store, { now, today: new Date(now).toISOString().slice(0, 10), getJson }, country)
+    if (needingHistory.length) {
+      await backfillHistory(needingHistory, store, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
+    }
 
-    await store.setLastSync(new Date().toISOString()).catch(() => undefined)
+    // Only a sweep that actually read a provider is a sync; filling an archive is not.
+    if (due.length) await store.setLastSync(new Date().toISOString()).catch(() => undefined)
   } finally {
     await release().catch(() => undefined)
   }
