@@ -208,6 +208,14 @@ Units are the source's own. A US gallon price stays a gallon price and carries a
 per-litre figure beside it (divide by 3.785411784). LPG and CNG per kilogram or cubic
 metre get no litre figure at all, because the conversion needs a density we do not have.
 
+## Where it runs
+
+The Supabase project is in `ap-south-1` (Mumbai) and the functions are pinned to `bom1` in
+`vercel.json` so a read and its database are in the same city. Left at the platform default
+(`iad1`, Washington) every round trip crossed an ocean, and a route that asks the store three
+questions paid for three of them: a one-country read measured 2.0s, of which the rows were
+almost nothing.
+
 ## Load, caching, and ten thousand visitors at once
 
 The question this answers: what happens when a link is shared and 10,000 people open the
