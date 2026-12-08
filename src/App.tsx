@@ -5,6 +5,8 @@ import { HomePage } from './pages/Home'
 import { RatesPage } from './pages/Rates'
 import { PairPage } from './pages/Pair'
 import { MethodPage } from './pages/Method'
+import { FaqPage } from './pages/Faq'
+import { TermsPage } from './pages/Terms'
 import { NotFoundPage } from './pages/NotFound'
 import { PrivacyPage } from './pages/Privacy'
 import { FuelPricesPage } from './pages/FuelPrices'
@@ -36,6 +38,8 @@ export function App() {
             <Route path="/fuel-prices/:code" element={<FuelCountryPage />} />
             <Route path="/convert/:pair" element={<PairPage />} />
             <Route path="/method" element={<MethodPage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
