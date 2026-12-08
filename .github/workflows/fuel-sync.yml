@@ -1,14 +1,29 @@
 name: Fuel price sweep
 
-# A fallback for the Cloudflare cron in ops/fuel-cron, not a replacement for it.
-# GitHub's scheduler is best effort and can run several minutes late, so this is the
-# safety net that keeps the data moving if the Worker is ever removed or paused.
+# The clock, when no Worker is deployed.
+#
+# Either this Action or the Cloudflare Worker in ops/fuel-cron is enough on its own. Both
+# together are harmless: a sweep with nothing due does nothing and stamps nothing, so a
+# second clock costs a request rather than a wrong answer.
+#
+# GitHub's scheduler is best effort. A run can start minutes late, and is occasionally
+# skipped when the queue is busy, so this asks every two hours rather than every fifteen
+# minutes: frequent enough that one missed run is invisible, and still a small fraction
+# of the minutes a private repository is given (twelve runs a day, about a minute each,
+# against 2,000 a month). The minute is :23 rather than :00 because GitHub's busiest and
+# latest minute is the top of the hour.
+#
+# Two of GitHub's rules worth knowing: a schedule only fires from the default branch
+# (main), and in a *public* repository GitHub disables the schedule after 60 days without
+# a commit. This repository is private, so the second does not apply today; if it is ever
+# made public, one commit every two months keeps the clock running, and GitHub emails a
+# warning before it stops.
 #
 # Requires one repository secret: FUEL_SYNC_TOKEN (Settings → Secrets → Actions).
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '23 */2 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +43,11 @@ jobs:
             echo "FUEL_SYNC_TOKEN is not set; nothing to do."
             exit 0
           fi
+          # curl's own retry covers a 5xx from a deployment that is waking up, which is
+          # the one failure worth repeating straight away. A 200 with "ran": false is a
+          # success: it means every provider was still inside its interval.
           status=$(curl -sS -o /tmp/sweep.json -w '%{http_code}' \
+            --max-time 90 --retry 2 --retry-delay 15 --retry-connrefused \
             -X POST \
             -H "Authorization: Bearer $FUEL_SYNC_TOKEN" \
             -H 'Accept: application/json' \

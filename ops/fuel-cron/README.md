@@ -44,12 +44,17 @@ The endpoint answers `503` when the deployment has no `FUEL_SYNC_TOKEN` and `401
 the two copies of the token disagree, which is the usual symptom of updating only one
 of them.
 
-## A second pair of hands
+## Or skip the Worker entirely
 
-`.github/workflows/fuel-sync.yml` calls the same endpoint every six hours as a
-fallback. GitHub's scheduler is best-effort and can be late by several minutes, which
-is why it is a backup rather than the clock. It costs nothing on a public repository
-and nothing on a private one inside the free minutes.
+`.github/workflows/fuel-sync.yml` calls the same endpoint every two hours, on its own,
+with no Cloudflare account at all. That already meets the brief — a sweep at least every
+six hours — and it costs about a minute of Actions time per run.
+
+What the Worker adds is the interval and the punctuality: fifteen minutes instead of two
+hours, and a schedule that starts on time instead of "best effort, occasionally late,
+rarely skipped". Fuel prices are published weekly in most markets, so the difference is
+small, and on the country pages a visitor-triggered sweep does the same job anyway. Run
+either, or both: a sweep with nothing due changes nothing.
 
 ## What happens if the Worker dies
 
