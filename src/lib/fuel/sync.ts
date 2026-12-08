@@ -217,56 +217,69 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
   try {
     const convert = await usdConverter(getJson, now)
 
-    for (const provider of due) {
-      // Stamps come from the sweep's clock, not the wall clock, so the intervals the
-      // engine compares against and the ledger it writes agree with each other.
-      const startedAt = new Date(now).toISOString()
-      const began = Date.now()
-      const current = stateFor(provider.meta.id)
-      let observations: SourceObservation[] = []
-      let error: string | undefined
+    // Providers are independent, so they run together: a sweep is bounded by its
+    // slowest provider rather than by the sum of all of them. That matters because the
+    // request that triggers a sweep only has a few seconds before it has to answer.
+    const results = await Promise.all(
+      due.map(async (provider) => {
+        // Stamps come from the sweep's clock, not the wall clock, so the intervals the
+        // engine compares against and the ledger it writes agree with each other.
+        const startedAt = new Date(now).toISOString()
+        const began = Date.now()
+        const current = stateFor(provider.meta.id)
+        let observations: SourceObservation[] = []
+        let error: string | undefined
+        let inserted = 0
+        let unchanged = 0
 
-      try {
-        observations =
-          country && provider.fetchCountry
-            ? await provider.fetchCountry(country, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
-            : await provider.fetchAll({ now, today: new Date(now).toISOString().slice(0, 10), getJson })
-        if (country && !provider.fetchCountry) {
-          observations = observations.filter((row) => row.country === country)
-        }
-      } catch (failure) {
-        error = failure instanceof Error ? failure.message : 'the provider could not be reached'
-      }
-
-      const elapsed = Date.now() - began
-      const run: ProviderRun = {
-        source: provider.meta.id,
-        startedAt,
-        // The ledger's clock is the sweep's, with the request's real duration added:
-        // a sweep in a test says it took 0 ms, and one in production says the truth.
-        finishedAt: new Date(now + elapsed).toISOString(),
-        ok: !error && observations.length > 0,
-        records: observations.length,
-        countries: new Set(observations.map((row) => row.country)).size,
-        ms: elapsed,
-        error: error ?? (observations.length ? undefined : 'the provider returned no usable prices'),
-      }
-
-      if (run.ok) {
         try {
-          const applied = await store.apply(provider.meta.id, observations, convert)
-          outcome.changed += applied.inserted
-          outcome.refreshed += applied.unchanged
-          outcome.unchanged += applied.unchanged
+          observations =
+            country && provider.fetchCountry
+              ? await provider.fetchCountry(country, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
+              : await provider.fetchAll({ now, today: new Date(now).toISOString().slice(0, 10), getJson })
+          if (country && !provider.fetchCountry) {
+            observations = observations.filter((row) => row.country === country)
+          }
         } catch (failure) {
-          run.ok = false
-          run.error = failure instanceof Error ? failure.message : 'the store rejected the write'
+          error = failure instanceof Error ? failure.message : 'the provider could not be reached'
         }
-      }
 
-      record(current, run, now)
+        const elapsed = Date.now() - began
+        const run: ProviderRun = {
+          source: provider.meta.id,
+          startedAt,
+          // The ledger's clock is the sweep's, with the request's real duration added:
+          // a sweep in a test says it took 0 ms, and one in production says the truth.
+          finishedAt: new Date(now + elapsed).toISOString(),
+          ok: !error && observations.length > 0,
+          records: observations.length,
+          countries: new Set(observations.map((row) => row.country)).size,
+          ms: elapsed,
+          error: error ?? (observations.length ? undefined : 'the provider returned no usable prices'),
+        }
+
+        if (run.ok) {
+          try {
+            const applied = await store.apply(provider.meta.id, observations, convert)
+            inserted = applied.inserted
+            unchanged = applied.unchanged
+          } catch (failure) {
+            run.ok = false
+            run.error = failure instanceof Error ? failure.message : 'the store rejected the write'
+          }
+        }
+
+        record(current, run, now)
+        await store.logRun(run).catch(() => undefined)
+        return { run, inserted, unchanged }
+      }),
+    )
+
+    for (const { run, inserted, unchanged } of results) {
       runs.push(run)
-      await store.logRun(run).catch(() => undefined)
+      outcome.changed += inserted
+      outcome.refreshed += unchanged
+      outcome.unchanged += unchanged
     }
 
     await store.setLastSync(new Date().toISOString()).catch(() => undefined)

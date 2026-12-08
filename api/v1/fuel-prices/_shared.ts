@@ -34,8 +34,15 @@ import { resolveStore } from '../../../src/lib/fuel/store/index.js'
 import { enabledProviders } from '../../../src/lib/fuel/providers/index.js'
 import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
 
-/** A sync started by a request never holds the response longer than this. */
-const REFRESH_BUDGET_MS = 4_000
+/**
+ * A sync started by a request never holds the response longer than this.
+ *
+ * The providers now run together, so this is the budget for the slowest one rather than
+ * for all of them: the international feed is a large document and needs most of it. The
+ * response is still bounded well inside the function's own limit, and everything that
+ * has not finished is picked up by the next requester or the scheduler.
+ */
+const REFRESH_BUDGET_MS = 6_000
 
 /**
  * How long a copy of an answer may sit on the CDN.
