@@ -1,0 +1,18 @@
+# Cloudflare Worker that owns the fuel sweep schedule.
+#
+# Free plan: 5 cron triggers per account, 100,000 requests a day, no card required.
+# The cron string is a five-field Unix cron in UTC.
+#
+#   npx wrangler secret put FUEL_SYNC_TOKEN   # the same token Vercel holds
+#   npx wrangler secret put CRON_TOKEN        # optional, guards the manual trigger
+#   npx wrangler deploy
+
+name = "ratenova-fuel-cron"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SYNC_URL = "https://ratenova.vercel.app/api/v1/fuel-prices/sync"
+
+[triggers]
+crons = ["*/15 * * * *"]

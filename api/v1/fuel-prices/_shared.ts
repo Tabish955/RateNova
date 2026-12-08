@@ -1,0 +1,145 @@
+// @ts-nocheck — plain JavaScript on purpose; the reason is at the top of api/rates.ts.
+/**
+ * The plumbing every fuel endpoint shares, and the import graph the deployer needs.
+ *
+ * The block of imports below is not used by this file. Vercel decides what to upload
+ * for a function by parsing the entrypoint as JavaScript and following its imports;
+ * it cannot parse TypeScript, so a `.ts` module it reaches is uploaded but never
+ * searched for its own dependencies. Listing the whole module graph here — in a file
+ * that *is* parseable — is what makes the graph walkable.
+ *
+ * `tests/deploy-bundle.test.ts` traces each endpoint, builds only the files the
+ * tracer found, and loads the handler from that bundle. Adding a module and
+ * forgetting it here fails there, not in production.
+ */
+
+import '../../../src/lib/rate-source.js'
+import '../../../src/lib/fuel/fuels.js'
+import '../../../src/lib/fuel/units.js'
+import '../../../src/lib/fuel/countries.js'
+import '../../../src/lib/fuel/verify.js'
+import '../../../src/lib/fuel/query.js'
+import '../../../src/lib/fuel/sync.js'
+import '../../../src/lib/fuel/providers/index.js'
+import '../../../src/lib/fuel/providers/openvan.js'
+import '../../../src/lib/fuel/providers/oilprices-pk.js'
+import '../../../src/lib/fuel/providers/autoones-pk.js'
+import '../../../src/lib/fuel/store/index.js'
+import '../../../src/lib/fuel/store/memory.js'
+import '../../../src/lib/fuel/store/supabase.js'
+
+import { beginJson, firstValue, readQuery } from '../../../src/lib/rate-http.js'
+import { resolveStore } from '../../../src/lib/fuel/store/index.js'
+import { enabledProviders } from '../../../src/lib/fuel/providers/index.js'
+import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
+
+/** A sync started by a request never holds the response longer than this. */
+const REFRESH_BUDGET_MS = 4_000
+
+export function openJson(res) {
+  beginJson(res)
+  // Public read-only JSON: other people's pages may quote it, and nothing here is
+  // personal, so the browser is allowed to read it from anywhere.
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Cache-Control', 'no-store, max-age=0')
+}
+
+/** True when a provider should be asked now, without asking the sync engine. */
+function anythingDue() {
+  const now = Date.now()
+  for (const provider of enabledProviders()) {
+    const live = providerState(provider.meta.id)
+    if (live.backoffUntil && Date.parse(live.backoffUntil) > now) continue
+    if (!live.lastRun) return true
+    if (now - Date.parse(live.lastRun.finishedAt) >= provider.meta.refreshMs) return true
+  }
+  return false
+}
+
+/**
+ * Stale-while-revalidate, with a ceiling.
+ *
+ * The caller gets its answer from the store; a sweep is started only when something
+ * is actually due, and it is awaited for at most a few seconds so a slow provider
+ * cannot turn a page view into a timeout. Whatever the sweep has not finished stays
+ * unfinished — the next visitor or the cron picks it up, which is the only honest
+ * way to do this without a queue.
+ */
+export async function withFreshData(store, { country, force = false } = {}) {
+  const empty = !force && !country ? !(await hasRows(store)) : false
+  const needed = force || empty || anythingDue()
+  if (!needed) return { swept: false, reason: 'inside every provider interval' }
+
+  try {
+    const sweep = runSync({ store, country, force })
+    const outcome = await Promise.race([
+      sweep,
+      new Promise((resolve) => setTimeout(() => resolve({ ran: false, reason: 'still running' }), REFRESH_BUDGET_MS)),
+    ])
+    return { swept: Boolean(outcome?.ran), reason: outcome?.reason ?? null, outcome }
+  } catch (error) {
+    // A failed sweep still has to serve the last verified price.
+    return { swept: false, reason: error instanceof Error ? error.message : 'the sweep threw' }
+  }
+}
+
+async function hasRows(store) {
+  try {
+    const rows = await store.current()
+    return rows.length > 0
+  } catch {
+    return false
+  }
+}
+
+/** Reads the country code from a dynamic route or from the query. */
+export function pathCode(req) {
+  const query = readQuery(req)
+  const fromQuery = firstValue(query.code).toUpperCase()
+  if (/^[A-Z]{2}$/.test(fromQuery)) return fromQuery
+  const raw = req.url ?? ''
+  const match = raw.match(/\/(?:country|history)\/([A-Za-z]{2})(?:[/?#]|$)/)
+  return match ? match[1].toUpperCase() : ''
+}
+
+export function readStore() {
+  return resolveStore()
+}
+
+export { beginJson, firstValue, readQuery }
+
+/**
+ * A per-instance ceiling on public reads.
+ *
+ * Serverless instances are many and short-lived, so this is not a global quota: it
+ * stops one client hammering one instance, and the cache in front of the data does
+ * the rest. It is deliberately cheap — a map of counters cleared when it grows — and
+ * it never fails a request because the limiter itself misbehaved.
+ */
+const BUCKETS = new Map()
+const WINDOW_MS = 60_000
+const MAX_PER_WINDOW = 120
+
+export function guard(req, res) {
+  try {
+    if (!req || req.method === 'OPTIONS') return true
+    const forwarded = String(req.headers?.['x-forwarded-for'] || '')
+    const ip = forwarded.split(',')[0].trim() || req.socket?.remoteAddress || 'unknown'
+    const now = Date.now()
+    if (BUCKETS.size > 5_000) BUCKETS.clear()
+    const bucket = BUCKETS.get(ip)
+    if (!bucket || bucket.resetAt <= now) {
+      BUCKETS.set(ip, { count: 1, resetAt: now + WINDOW_MS })
+      return true
+    }
+    bucket.count += 1
+    if (bucket.count > MAX_PER_WINDOW) {
+      res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)))
+      res.status(429).json({ ok: false, error: 'Too many requests. The data is cached; try again in a minute.' })
+      return false
+    }
+    return true
+  } catch {
+    return true
+  }
+}

@@ -11,6 +11,14 @@ Two-way converter, pair chart with a written readout, a sortable rate sheet you 
 
 Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart library, no analytics, no accounts.
 
+## Fuel prices
+
+National fuel prices for every country with a verifiable source, with the evidence
+behind each figure, are served at `/fuel-prices` and under
+`/api/v1/fuel-prices/…`. Providers, licences, free-tier limits and the setup steps
+still required are documented in [docs/fuel-prices.md](docs/fuel-prices.md), and the
+database schema is [sql/fuel-prices.sql](sql/fuel-prices.sql).
+
 ## What it does
 
 - **Amount steppers.** The converter opens at 1 unit. Hovering the amount field reveals up and down arrows that move the figure by a step that scales with it (1 by 1, 250 by 10, 27,000 by 100); ArrowUp and ArrowDown do the same from the keypad, Shift for ten steps.
