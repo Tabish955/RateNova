@@ -12,7 +12,7 @@
  * only asked when one of them is due, and only for a few seconds (see `_shared`).
  */
 
-import { openJson, guard, readQuery, firstValue, readStore, withFreshData } from './_shared.js'
+import { LIST_GRACE_MS, openJson, guard, readQuery, firstValue, readStore, withFreshData } from './_shared.js'
 import { listPrices } from '../../../src/lib/fuel/query.js'
 import { isFuelKey } from '../../../src/lib/fuel/fuels.js'
 import { countryName } from '../../../src/lib/fuel/countries.js'
@@ -48,8 +48,9 @@ export default async function handler(req, res) {
     return
   }
 
+  const began = Date.now()
   const store = readStore()
-  const freshness = await withFreshData(store, { country })
+  const freshness = await withFreshData(store, { country, grace: LIST_GRACE_MS })
   const { records, total } = await listPrices(store, {
     country,
     fuel,
@@ -91,6 +92,7 @@ export default async function handler(req, res) {
       generatedAt: new Date().toISOString(),
       store: store.describe(),
       persistent: store.persistent,
+      tookMs: Date.now() - began,
       freshness,
     },
   })

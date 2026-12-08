@@ -5,11 +5,34 @@
 
 # ratenova
 
-A reference currency converter for 340+ published codes: currencies, digital assets, metals and units of account. Every figure is a dated daily rate, not a live quote dressed up as one.
+[![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
+[![Tests](https://img.shields.io/badge/tests-238%20passing-0c5c46?style=flat-square)](#run-it)
+[![Bundle](https://img.shields.io/badge/bundle-128%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
+[![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
+[![No accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy)
+
+**A free currency converter and country-by-country fuel price tracker built on dated, sourced reference rates.** 340+ codes — currencies, digital assets, metals and units of account — plus national petrol, diesel, kerosene and LPG prices with the evidence behind each figure.
+
+Every number carries the date it belongs to, the file it came from, and the count of independent sources that agree on it. No accounts, no tracking, no invented "live" quote.
+
+- **Convert** anything to anything with a two-way desk, amount steppers, a command palette (`⌘K`), and a printable slip.
+- **Chart** the pair over 7 or 30 days with a written readout and a strip of daily moves.
+- **Prices** for 180 monitored countries, one row per country, each showing the fuels it publishes, the date the price took effect, and whether it is official, corroborated, single-source or disputed.
+- **Method** stated in full: where each figure comes from, what it is not, and the licences the sources are used under.
 
 Two-way converter, pair chart with a written readout, a sortable rate sheet you can download, and a page that states the method and its limits.
 
 Built with Vite, React 19, TypeScript and hand-written CSS. No UI kit, no chart library, no analytics, no accounts.
+
+### Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [docs/fuel-prices.md](docs/fuel-prices.md) | Fuel providers, licences, caching, the sweep engine, and the schedules |
+| [docs/seo.md](docs/seo.md) | Google Search Console, Bing Webmaster Tools, IndexNow, and what the code already does |
+| [DESIGN.md](DESIGN.md) | The design doctrine: palette, type, composition, motion |
+| [sql/fuel-prices.sql](sql/fuel-prices.sql) | The Postgres schema behind the fuel pages |
+| [ops/fuel-cron](ops/fuel-cron) | The Cloudflare Worker that owns the sweep schedule |
 
 ## Fuel prices
 
@@ -42,7 +65,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 162 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
+npm test           # 238 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 ```
 
 `npm run dev` serves the five functions in `api/` — `insights`, `clock`, `rates`, `rate` and `watch` — through a small Vite middleware, so all of them can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.

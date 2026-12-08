@@ -1,2 +1,9 @@
+# Rate Nova
+# Public reference data. Everything is meant to be crawled; the API is meant to be
+# quoted. Only the write endpoints and the long-poll are kept out of the index.
+
 User-agent: *
 Allow: /
+Disallow: /api/
+
+Sitemap: https://ratenova.vercel.app/sitemap.xml

@@ -50,6 +50,7 @@ const ENTRIES = [
   'api/v1/fuel-prices/sync.ts',
   'api/v1/fuel-prices/country/[code].ts',
   'api/v1/fuel-prices/history/[code].ts',
+  'api/sitemap.ts',
 ]
 
 /**

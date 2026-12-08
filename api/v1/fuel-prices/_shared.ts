@@ -35,14 +35,26 @@ import { enabledProviders } from '../../../src/lib/fuel/providers/index.js'
 import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
 
 /**
- * A sync started by a request never holds the response longer than this.
+ * How long a request may wait on a sweep, per kind of route.
  *
- * The providers now run together, so this is the budget for the slowest one rather than
- * for all of them: the international feed is a large document and needs most of it. The
- * response is still bounded well inside the function's own limit, and everything that
- * has not finished is picked up by the next requester or the scheduler.
+ * A list is a page someone opened; a national price changes weekly, and the scheduler
+ * keeps the store current whether anyone is looking or not, so the list has no business
+ * waiting on the network. It waits 600ms, which is enough for the fast Pakistan feeds to
+ * finish inside the response and short enough to be invisible.
+ *
+ * A country page is a person reading one number and refreshing it, so it may wait
+ * longer: 2.5s catches the international feed as well.
+ *
+ * A store with nothing in it waits 4s regardless, because an empty first visit is worse
+ * than a slow one, and there is nothing else to show.
+ *
+ * The sweep itself is never cancelled. It keeps running after the response, the lock it
+ * holds expires on its own if the platform freezes the instance mid-flight, and the next
+ * requester or the cron picks up whatever it did not finish.
  */
-const REFRESH_BUDGET_MS = 6_000
+export const LIST_GRACE_MS = 600
+const DETAIL_GRACE_MS = 2_500
+const EMPTY_GRACE_MS = 4_000
 
 /**
  * How long a copy of an answer may sit on the CDN.
@@ -93,17 +105,22 @@ function anythingDue() {
  * unfinished — the next visitor or the cron picks it up, which is the only honest
  * way to do this without a queue.
  */
-export async function withFreshData(store, { country, force = false } = {}) {
+export async function withFreshData(store, { country, force = false, grace = DETAIL_GRACE_MS } = {}) {
   const empty = !force && !country ? !(await hasRows(store)) : false
   const needed = force || empty || anythingDue()
   if (!needed) return { swept: false, reason: 'inside every provider interval' }
+
+  const wait = Math.max(grace, empty || force ? EMPTY_GRACE_MS : 0)
 
   try {
     const sweep = runSync({ store, country, force })
     const outcome = await Promise.race([
       sweep,
-      new Promise((resolve) => setTimeout(() => resolve({ ran: false, reason: 'still running' }), REFRESH_BUDGET_MS)),
+      new Promise((resolve) => setTimeout(() => resolve({ ran: false, reason: 'still running' }), wait)),
     ])
+    // The response is sent; if the sweep is still going, let it go without making the
+    // runtime report an unhandled rejection on the way out.
+    sweep.catch(() => {})
     return { swept: Boolean(outcome?.ran), reason: outcome?.reason ?? null, outcome }
   } catch (error) {
     // A failed sweep still has to serve the last verified price.
