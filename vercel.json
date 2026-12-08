@@ -12,7 +12,7 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap"
+      "destination": "/api/v1/fuel-prices/countries?sitemap=1"
     },
     {
       "source": "/((?!api/).*)",

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import sitemap from '../../api/sitemap'
+import countries from '../../api/v1/fuel-prices/countries'
 import { createMemoryStore } from '../lib/fuel/store/memory'
 import { setStore } from '../lib/fuel/store'
 import { resetQueryCache } from '../lib/fuel/query'
@@ -51,7 +51,7 @@ async function call(): Promise<{ status: number; body: string; headers: Record<s
       out.body = body
     },
   }
-  await (sitemap as any)({ method: 'GET', url: '/sitemap.xml', headers: {}, query: {} }, res)
+  await (countries as any)({ method: 'GET', url: '/api/v1/fuel-prices/countries?sitemap=1', headers: {}, query: { sitemap: '1' } }, res)
   if (!out.status) out.status = res.statusCode
   return out
 }

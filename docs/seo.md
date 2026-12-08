@@ -12,7 +12,7 @@ in the README; this file is the site half, in the order that gets results fastes
 | Open Graph and Twitter cards | `index.html` | A shared link renders as a card, not a bare URL |
 | Structured data (`WebSite`, `Organization`, `WebApplication`, `Dataset`) | `index.html`, in one `application/ld+json` block | Names the site, the app and the fuel dataset as things, not as text |
 | `robots.txt` | `public/robots.txt` | Allows everything but `/api/`, and points at the sitemap |
-| `sitemap.xml` | `api/sitemap.ts`, rewritten from `/sitemap.xml` in `vercel.json` | One URL per country, generated from the live store, cached an hour |
+| `sitemap.xml` | `/api/v1/fuel-prices/countries?sitemap=1`, rewritten from `/sitemap.xml` in `vercel.json` | One URL per country, generated from the live store, cached an hour. It shares the country-index function because the Hobby plan allows twelve serverless functions per deployment, and a sitemap is a country index |
 | Security headers, `X-Robots-Tag` free | `vercel.json` | Nothing here blocks a crawler |
 
 Two things the code cannot do for you: prove you own the site to a search engine, and ask
