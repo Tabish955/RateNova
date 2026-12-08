@@ -139,11 +139,14 @@ not in application code.
 
 Three mechanisms, one engine (`src/lib/fuel/sync.ts`):
 
-1. **Scheduled.** A Cloudflare Worker cron calls the sync endpoint every 15 minutes
-   (`ops/fuel-cron/`), with a GitHub Action every 6 hours as a fallback. Vercel Hobby
-   cron is once a day, which is why it is not used.
+1. **Scheduled.** Whichever clock is deployed: the Cloudflare Worker cron in
+   `ops/fuel-cron/` every fifteen minutes, or the GitHub Action in
+   `.github/workflows/fuel-sync.yml` every two hours, at :23 because GitHub's scheduler is
+   busiest and latest at the top of the hour. Either is sufficient alone; running both
+   costs one extra request and cannot produce a wrong number, because a sweep with nothing
+   due does nothing. Vercel Hobby cron is once a day, which is why it is not used.
 2. **Visitor-triggered.** A request answers from the store immediately and starts a sweep
-   only if a provider is due, awaiting it for at most 4 seconds. A slow provider cannot
+   only if a provider is due, awaiting it for at most six seconds. A slow provider cannot
    turn a page view into a timeout, and the unfinished work is picked up next time.
 3. **Event-ish.** The providers publish on a schedule, not a webhook, so "as soon as they
    publish" becomes "ask often enough": 15 minutes for Pakistan, 6 hours for the
@@ -239,7 +242,7 @@ handful of reads per minute. The honest ceiling is stated under Limits.
 | Vercel Hobby | 100 GB bandwidth a month, function invocations included | Unchanged site plus ~7 small endpoints |
 | Cloudflare Workers free | 100,000 requests/day, 5 cron triggers/account, 10 ms CPU per cron | 96 requests/day, 1 trigger |
 | Supabase free | 500 MB database, 5 GB egress, unlimited API requests, 2 projects, paused after a week of inactivity | A few MB; the cron keeps the project active |
-| GitHub Actions | 2,000 minutes/month private, free on public repos | 4 runs/day, seconds each |
+| GitHub Actions | 2,000 minutes/month private, free on public repos | 12 runs/day, about a minute each |
 
 No card is required for any of them. Nothing here claims to be free forever: these are
 today's published allowances and they change.
@@ -269,14 +272,16 @@ Done on 23 November 2026, from this repository:
 4. **`FUEL_SYNC_TOKEN` set** in Vercel as a sensitive variable, so `POST
    /api/v1/fuel-prices/sync` is open to the scheduler and to nobody else.
 
-Still to do, and only the account owner can do it:
+Still to do, and only the account owner can do it. Only the first is required; the second
+is the same job done by a different clock, and either one alone is enough:
 
-1. **Deploy the Cloudflare Worker** in `ops/fuel-cron` with the same token as a Worker
-   secret. Until then the data moves on visitor-triggered sweeps and, if you add the
-   GitHub secret, on the 6-hourly Action.
-2. **Add the repository secret** `FUEL_SYNC_TOKEN` (Settings → Secrets → Actions) so the
-   fallback workflow in `.github/workflows/fuel-sync.yml` can post a sweep. The token that
-   was generated for this is the one already in Vercel; copy it from there.
+1. **Add the repository secret** `FUEL_SYNC_TOKEN` (Settings → Secrets → Actions) so
+   `.github/workflows/fuel-sync.yml` can post a sweep every two hours. Vercel keeps that
+   variable write-only, so the reliable route is a fresh one: `openssl rand -hex 32`, put
+   it in Vercel's `FUEL_SYNC_TOKEN`, redeploy, then paste the same string into the secret.
+2. **Optionally deploy the Cloudflare Worker** in `ops/fuel-cron` with that same token as
+   a Worker secret, for quarter-hourly sweeps instead of two-hourly ones. Without it the
+   data still moves: on the Action above, and on visitor-triggered sweeps.
 3. **Rotate the database password** if you ever want to connect with `psql`: it was
    generated during provisioning and is not stored in this repository.
 

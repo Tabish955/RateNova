@@ -8,8 +8,9 @@
  * unconfigured one. The token lives only in the server environment; the browser
  * never sees it and cannot call this route.
  *
- * Called every 15 minutes by a Cloudflare Worker cron and by a GitHub Action as a
- * second pair of hands. Both are free; neither needs a card.
+ * Called by whichever clock is deployed: the Cloudflare Worker in `ops/fuel-cron` every
+ * fifteen minutes, or the GitHub Action in `.github/workflows/fuel-sync.yml` every two
+ * hours. One of them is enough. Both are free; neither needs a card.
  *
  *   curl -X POST -H "Authorization: Bearer $FUEL_SYNC_TOKEN" \
  *        https://ratenova.vercel.app/api/v1/fuel-prices/sync
