@@ -9,7 +9,7 @@ import historyHandler from '../../api/v1/fuel-prices/history/[code]'
 import { createMemoryStore } from '../lib/fuel/store/memory'
 import { setStore } from '../lib/fuel/store'
 import { resetQueryCache } from '../lib/fuel/query'
-import { resetSyncState } from '../lib/fuel/sync'
+import { resetSyncState, usdConverter } from '../lib/fuel/sync'
 import type { SourceObservation } from '../lib/fuel/types'
 
 /**
@@ -199,8 +199,22 @@ describe('GET /api/v1/fuel-prices/country and /history', () => {
     expect(body.data.prices.map((price: any) => price.fuel).sort()).toEqual(['diesel', 'lpg', 'petrol_regular'])
     const petrol = body.data.prices.find((price: any) => price.fuel === 'petrol_regular')
     expect(petrol.previous).toBeNull() // one record so far, nothing to compare with
-    expect(body.data.exchange.base).toBe('USD')
+    // No rate file has been read in this instance, so the block is absent rather than
+    // present and empty.
+    expect(body.data.exchange).toBeNull()
     expect(body.data.sources.map((source: any) => source.id)).toContain('oilprices-pk')
+  })
+
+  it('says which rate file the dollar figures came from, once one has been read', async () => {
+    await seeded()
+    await usdConverter(async () => ({ date: '2026-12-09', usd: { pkr: 280 } }) as never, Date.now())
+    const { body } = await call(countryHandler, {
+      url: '/api/v1/fuel-prices/country/PK',
+      query: { code: 'PK' },
+    })
+    expect(body.data.exchange.base).toBe('USD')
+    expect(body.data.exchange.date).toBe('2026-12-09')
+    expect(body.data.exchange.fetchedAt).toBeTruthy()
   })
 
   it('answers 404, not an empty table, for a country with nothing published', async () => {

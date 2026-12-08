@@ -10,6 +10,15 @@
 
 import { openJson, guard, pathCode, readStore, withFreshData } from '../_shared.js'
 import { countryView } from '../../../../src/lib/fuel/query.js'
+import { exchangeSnapshot } from '../../../../src/lib/fuel/sync.js'
+
+/** Null when no rate file has been read in this instance, rather than a half-empty block. */
+function exchangeFor(prices) {
+  if (!prices.length) return null
+  const snapshot = exchangeSnapshot()
+  if (!snapshot?.date) return null
+  return { base: 'USD', date: snapshot.date, fetchedAt: snapshot.fetchedAt }
+}
 
 export default async function handler(req, res) {
   openJson(res)
@@ -78,9 +87,10 @@ export default async function handler(req, res) {
         licence: meta.licence,
         tier: meta.tier,
       })),
-      exchange: view.prices[0]
-        ? { base: 'USD', date: view.prices[0].usdRateDate, fetchedAt: view.prices[0].usdRateAt }
-        : null,
+      // The rate file behind the dollar column, with its own date. It comes from the
+      // sync engine's cache rather than from a price row, because a row carries the
+      // rate it was converted with and this block describes the file as a whole.
+      exchange: exchangeFor(view.prices),
     },
     meta: {
       generatedAt: new Date().toISOString(),
