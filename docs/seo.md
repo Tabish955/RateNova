@@ -27,21 +27,22 @@ for a first crawl. Both are console jobs.
    you later buy a custom domain and want it to cover every subdomain; that method needs a
    DNS TXT record, and a `*.vercel.app` name has no DNS zone you control, so URL prefix is
    the right choice today.
-3. Verification. Four methods are offered; two work here:
+3. Verification. **Already done, by the HTML file method.**
 
-   **HTML tag (easiest).** Copy the `<meta name="google-site-verification" ...>` line and
-   paste it into `index.html`, inside `<head>`, where the commented placeholder already
-   sits:
+   `public/googlebacda8490f0b897b.html` holds one line, exactly as Google issued it:
 
-   ```html
-   <!-- <meta name="google-site-verification" content="PASTE_FROM_SEARCH_CONSOLE" /> -->
+   ```text
+   google-site-verification: googlebacda8490f0b897b.html
    ```
 
-   Uncomment it and replace the content with the string Google gave you, commit, push,
-   wait for the Vercel deployment to be Ready, then press **Verify** in the console.
+   `src/test/seo-files.test.ts` reads the file and fails if either half of that string is
+   ever changed, because a renamed file or an edited body fails verification silently.
+   Vercel serves existing files before it applies the SPA rewrite, so the path resolves at
+   the site root; no route was needed.
 
-   **HTML file.** Download the file Google offers (`googlexxxxxxxx.html`), drop it into
-   `public/`, commit and deploy, then verify. It is served verbatim at the site root.
+   If a future property needs verifying again, both remaining methods still work: the
+   `<meta name="google-site-verification" ...>` tag has a commented placeholder in
+   `index.html`, and a new HTML file only needs dropping into `public/`.
 
 4. **Sitemaps** (left menu) → *Add a new sitemap* → enter `sitemap.xml` → **Submit**. Status
    should read *Success* within a day.
