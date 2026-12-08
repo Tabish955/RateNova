@@ -22,6 +22,9 @@ export function Masthead() {
           <NavLink to="/rates" className="nav-link">
             Rates
           </NavLink>
+          <NavLink to="/fuel-prices" className="nav-link">
+            Fuel
+          </NavLink>
           <NavLink to="/method" className="nav-link">
             Method
           </NavLink>

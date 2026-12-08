@@ -1,0 +1,278 @@
+/**
+ * The synchronisation engine: who to ask, when, and what to do when they fail.
+ *
+ * Three mechanisms feed it, and they share this one function rather than each
+ * having its own loop:
+ *
+ *   *visitor-triggered*  a request arrives, the store is read immediately, and a
+ *                        sweep is started only if a provider is actually due;
+ *   *scheduled*          a cron request hits `/api/v1/fuel-prices/sync`, which is
+ *                        the same call with `force` allowed;
+ *   *event-ish*          the provider's own publication cadence is encoded in its
+ *                        refresh interval, so "as soon as they publish" reduces to
+ *                        "ask them every quarter of an hour", which for a daily
+ *                        notification is as close as an unauthenticated feed allows.
+ *
+ * Two things this deliberately does not do. It does not run work after the response
+ * is sent — a Vercel function can be frozen the moment it returns, so a background
+ * task started there is a task that sometimes never finishes. And it does not let
+ * one provider's failure touch another: each is tried inside its own catch.
+ *
+ * The lock is the store's, not this module's, because the sweep may be started by a
+ * different instance than the one that started the last one.
+ */
+
+import type { ProviderRun, SourceObservation } from './types.js'
+import type { Provider } from './providers/types.js'
+import type { FuelStore, UsdConverter } from './store/types.js'
+import { enabledProviders, providersForCountry } from './providers/index.js'
+import { collectNewest } from '../rate-source.js'
+import { serverGetJson } from '../rate-http.js'
+import type { GetJson } from './providers/types.js'
+
+const LOCK_KEY = 'fuel-sync'
+const LOCK_TTL_MS = 90_000
+const FETCH_TIMEOUT_MS = 9_000
+const USD_TTL_MS = 30 * 60 * 1000
+/** Failure backoff: 2, 4, 8 … minutes, capped at an hour. */
+const BACKOFF_BASE_MS = 2 * 60 * 1000
+const BACKOFF_MAX_MS = 60 * 60 * 1000
+
+type ProviderState = {
+  lastAttemptAt: number | null
+  lastOkAt: number | null
+  lastRun: ProviderRun | null
+  failures: number
+  backoffUntil: number | null
+}
+
+/** Per-instance bookkeeping. The durable part is the rows and the lock. */
+const state = new Map<string, ProviderState>()
+let inFlight: Promise<SyncOutcome> | null = null
+
+export type SyncOutcome = {
+  ran: boolean
+  reason?: string
+  runs: ProviderRun[]
+  changed: number
+  refreshed: number
+  unchanged: number
+}
+
+function stateFor(id: string): ProviderState {
+  const found = state.get(id)
+  if (found) return found
+  const fresh: ProviderState = { lastAttemptAt: null, lastOkAt: null, lastRun: null, failures: 0, backoffUntil: null }
+  state.set(id, fresh)
+  return fresh
+}
+
+/** Test hook: forget every in-memory interval and backoff. */
+export function resetSyncState(): void {
+  state.clear()
+  inFlight = null
+  usdCache = null
+}
+
+let usdCache: {
+  at: number
+  date: string | null
+  fetchedAt: string | null
+  rates: Record<string, number>
+} | null = null
+
+/**
+ * USD figures come from the same daily file the currency converter uses, so the two
+ * features can never quote different dollars on the same day. A missing rate is
+ * reported as missing: a fuel price with no trustworthy exchange rate shows its
+ * local figure and no USD one.
+ */
+export async function usdConverter(getJson: GetJson, now: number): Promise<UsdConverter> {
+  if (!usdCache || now - usdCache.at > USD_TTL_MS) {
+    try {
+      const today = new Date(now).toISOString().slice(0, 10)
+      const collected = await collectNewest({ base: 'usd', today, getJson })
+      if (collected.file) {
+        usdCache = {
+          at: now,
+          date: collected.file.date,
+          fetchedAt: new Date(now).toISOString(),
+          rates: collected.file.rates as Record<string, number>,
+        }
+      }
+    } catch {
+      // Keep whatever we had; a failed rate read must not fail a fuel sync.
+    }
+  }
+  const cache = usdCache
+  return (currency: string) => {
+    const code = currency.trim().toUpperCase()
+    if (code === 'USD') return { rate: 1, date: cache?.date ?? null, fetchedAt: cache?.fetchedAt ?? null }
+    const rate = cache?.rates?.[code.toLowerCase()]
+    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) {
+      return { rate: null, date: cache?.date ?? null, fetchedAt: cache?.fetchedAt ?? null }
+    }
+    return { rate, date: cache?.date ?? null, fetchedAt: cache?.fetchedAt ?? null }
+  }
+}
+
+/** True when the provider's own published interval has elapsed. */
+export function isDue(id: string, refreshMs: number, now: number): boolean {
+  const current = state.get(id)
+  if (!current) return true
+  if (current.backoffUntil && current.backoffUntil > now) return false
+  const last = current.lastOkAt ?? current.lastAttemptAt
+  if (last === null) return true
+  // A provider that failed is due again sooner than its interval, but only after
+  // its backoff has passed — the check above already enforced that.
+  return now - last >= refreshMs
+}
+
+/** The exchange file behind the USD column, for `/status`. */
+export function exchangeSnapshot(): { date: string | null; fetchedAt: string | null } | null {
+  if (!usdCache) return null
+  return { date: usdCache.date, fetchedAt: usdCache.fetchedAt }
+}
+
+export function providerState(id: string): {
+  lastRun: ProviderRun | null
+  nextRunAt: string | null
+  backoffUntil: string | null
+} {
+  const current = state.get(id)
+  if (!current) return { lastRun: null, nextRunAt: null, backoffUntil: null }
+  const next = current.backoffUntil ?? (current.lastOkAt ?? current.lastAttemptAt)
+  return {
+    lastRun: current.lastRun,
+    nextRunAt: next ? new Date(next).toISOString() : null,
+    backoffUntil: current.backoffUntil ? new Date(current.backoffUntil).toISOString() : null,
+  }
+}
+
+function record(state: ProviderState, run: ProviderRun, now: number): void {
+  state.lastRun = run
+  state.lastAttemptAt = Date.parse(run.startedAt)
+  if (run.ok) {
+    state.lastOkAt = Date.parse(run.finishedAt)
+    state.failures = 0
+    state.backoffUntil = null
+  } else {
+    state.failures += 1
+    const wait = Math.min(BACKOFF_BASE_MS * 2 ** (state.failures - 1), BACKOFF_MAX_MS)
+    state.backoffUntil = now + wait
+  }
+}
+
+export type SyncOptions = {
+  store: FuelStore
+  now?: number
+  /** Ignore the intervals and ask everyone (the cron and the internal endpoint). */
+  force?: boolean
+  /** Restrict to these provider ids. */
+  only?: string[]
+  /** Restrict to one country, for the fast path when a visitor opens it. */
+  country?: string
+  /** Ask these providers instead of the registry. Used by the tests; the app never sets it. */
+  providers?: Provider[]
+  getJson?: GetJson
+}
+
+/**
+ * One sweep, shared by every caller in this instance: two visitors arriving
+ * together get the same promise rather than two sweeps.
+ */
+export function runSync(options: SyncOptions): Promise<SyncOutcome> {
+  if (inFlight) return inFlight
+  inFlight = execute(options).finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function execute(options: SyncOptions): Promise<SyncOutcome> {
+  const now = options.now ?? Date.now()
+  const store = options.store
+  const getJson = options.getJson ?? serverGetJson(FETCH_TIMEOUT_MS)
+  const country = options.country?.toUpperCase()
+
+  const candidates = options.providers ?? (country ? providersForCountry(country) : enabledProviders())
+  const due = candidates.filter((provider) => {
+    if (options.only && !options.only.includes(provider.meta.id)) return false
+    return options.force ? true : isDue(provider.meta.id, provider.meta.refreshMs, now)
+  })
+
+  if (!due.length) {
+    return { ran: false, reason: 'every provider is inside its own interval', runs: [], changed: 0, refreshed: 0, unchanged: 0 }
+  }
+
+  const holder = `${now}-${Math.random().toString(36).slice(2, 8)}`
+  const release = await store.lock(LOCK_KEY, holder, LOCK_TTL_MS)
+  if (!release) {
+    return { ran: false, reason: 'another sweep holds the lock', runs: [], changed: 0, refreshed: 0, unchanged: 0 }
+  }
+
+  const runs: ProviderRun[] = []
+  const outcome: SyncOutcome = { ran: true, runs, changed: 0, refreshed: 0, unchanged: 0 }
+
+  try {
+    const convert = await usdConverter(getJson, now)
+
+    for (const provider of due) {
+      // Stamps come from the sweep's clock, not the wall clock, so the intervals the
+      // engine compares against and the ledger it writes agree with each other.
+      const startedAt = new Date(now).toISOString()
+      const began = Date.now()
+      const current = stateFor(provider.meta.id)
+      let observations: SourceObservation[] = []
+      let error: string | undefined
+
+      try {
+        observations =
+          country && provider.fetchCountry
+            ? await provider.fetchCountry(country, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
+            : await provider.fetchAll({ now, today: new Date(now).toISOString().slice(0, 10), getJson })
+        if (country && !provider.fetchCountry) {
+          observations = observations.filter((row) => row.country === country)
+        }
+      } catch (failure) {
+        error = failure instanceof Error ? failure.message : 'the provider could not be reached'
+      }
+
+      const elapsed = Date.now() - began
+      const run: ProviderRun = {
+        source: provider.meta.id,
+        startedAt,
+        // The ledger's clock is the sweep's, with the request's real duration added:
+        // a sweep in a test says it took 0 ms, and one in production says the truth.
+        finishedAt: new Date(now + elapsed).toISOString(),
+        ok: !error && observations.length > 0,
+        records: observations.length,
+        countries: new Set(observations.map((row) => row.country)).size,
+        ms: elapsed,
+        error: error ?? (observations.length ? undefined : 'the provider returned no usable prices'),
+      }
+
+      if (run.ok) {
+        try {
+          const applied = await store.apply(provider.meta.id, observations, convert)
+          outcome.changed += applied.inserted
+          outcome.refreshed += applied.unchanged
+          outcome.unchanged += applied.unchanged
+        } catch (failure) {
+          run.ok = false
+          run.error = failure instanceof Error ? failure.message : 'the store rejected the write'
+        }
+      }
+
+      record(current, run, now)
+      runs.push(run)
+      await store.logRun(run).catch(() => undefined)
+    }
+
+    await store.setLastSync(new Date().toISOString()).catch(() => undefined)
+  } finally {
+    await release().catch(() => undefined)
+  }
+
+  return outcome
+}

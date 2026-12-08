@@ -12,6 +12,24 @@ import react from '@vitejs/plugin-react'
  */
 const API_ROUTES = ['/api/insights', '/api/clock', '/api/rates', '/api/rate', '/api/watch'] as const
 
+/**
+ * Where a fuel endpoint lives, given the URL the browser asked for.
+ *
+ * Vercel turns `api/v1/fuel-prices/country/[code].ts` into `/api/v1/fuel-prices/
+ * country/PK` and puts `PK` in `req.query`; here the file has to be found by hand.
+ * Matching is exact on the path, never by prefix, so `/types` cannot shadow
+ * `/typical-something` later on.
+ */
+function fuelModulePath(pathname: string): { file: string; code?: string } | null {
+  const base = '/api/v1/fuel-prices'
+  if (pathname === base) return { file: `${base}/index.ts` }
+  const simple = pathname.match(/^\/api\/v1\/fuel-prices\/(countries|types|status|sync)$/)
+  if (simple) return { file: `${base}/${simple[1]}.ts` }
+  const dynamic = pathname.match(/^\/api\/v1\/fuel-prices\/(country|history)\/([A-Za-z]{2})$/)
+  if (dynamic) return { file: `${base}/${dynamic[1]}/[code].ts`, code: dynamic[2].toUpperCase() }
+  return null
+}
+
 function apiFunctions(): Plugin {
   return {
     name: 'api-functions',
@@ -21,17 +39,19 @@ function apiFunctions(): Plugin {
       // `/api/rate` swallow `/api/rates`, because connect matches on a prefix.
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0]
-        if (!(API_ROUTES as readonly string[]).includes(path)) {
+        const fuel = fuelModulePath(path)
+        if (!fuel && !(API_ROUTES as readonly string[]).includes(path)) {
           next()
           return
         }
+        const modulePath = fuel ? fuel.file : `${path}.ts`
 
         const chunks: Uint8Array[] = []
         req.on('data', (chunk: Uint8Array) => chunks.push(chunk))
         req.on('end', async () => {
           const raw = Buffer.concat(chunks).toString('utf8')
           try {
-            const module = await server.ssrLoadModule(`${path}.ts`)
+            const module = await server.ssrLoadModule(modulePath)
             const handler = module.default as (request: unknown, response: unknown) => Promise<void>
             const response = {
               status(code: number) {
@@ -48,7 +68,19 @@ function apiFunctions(): Plugin {
             }
             // Vercel parses the query into `req.query`; here it stays in the
             // URL, so the whole URL is handed over and the function reads it.
-            await handler({ method: req.method, body: raw, headers: req.headers, url: req.url }, response)
+            // Vercel puts a dynamic segment in `req.query`; the handlers read
+            // either that or the URL itself, so both paths work here.
+            const query = Object.fromEntries(new URL(req.url ?? '/', 'http://localhost').searchParams)
+            await handler(
+              {
+                method: req.method,
+                body: raw,
+                headers: req.headers,
+                url: req.url,
+                query: fuel?.code ? { ...query, code: fuel.code } : query,
+              },
+              response,
+            )
           } catch (error) {
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')

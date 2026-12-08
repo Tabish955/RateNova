@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,50 @@ import { afterAll, describe, expect, it } from 'vitest'
  */
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const ENTRIES = ['api/rates.ts', 'api/rate.ts', 'api/watch.ts', 'api/insights.ts', 'api/clock.ts']
+const ENTRIES = [
+  'api/rates.ts',
+  'api/rate.ts',
+  'api/watch.ts',
+  'api/insights.ts',
+  'api/clock.ts',
+  'api/v1/fuel-prices/index.ts',
+  'api/v1/fuel-prices/countries.ts',
+  'api/v1/fuel-prices/types.ts',
+  'api/v1/fuel-prices/status.ts',
+  'api/v1/fuel-prices/sync.ts',
+  'api/v1/fuel-prices/country/[code].ts',
+  'api/v1/fuel-prices/history/[code].ts',
+]
+
+/**
+ * The fuel feature is one library behind seven entrypoints, and every one of them
+ * needs the whole library: the shared glue imports all of it so the tracer can see
+ * past the TypeScript it cannot parse.
+ */
+/**
+ * Fuel code that belongs to the browser and must *not* be uploaded with a function.
+ * `client.ts` fetches our own API; nothing server-side imports it, and shipping it
+ * would drag fetch wrappers and formatters into a function that never calls them.
+ */
+const BROWSER_ONLY = new Set(['src/lib/fuel/client.ts'])
+
+const FUEL_MODULES = [
+  'src/lib/fuel/fuels.ts',
+  'src/lib/fuel/units.ts',
+  'src/lib/fuel/countries.ts',
+  'src/lib/fuel/verify.ts',
+  'src/lib/fuel/query.ts',
+  'src/lib/fuel/sync.ts',
+  'src/lib/fuel/providers/index.ts',
+  'src/lib/fuel/providers/openvan.ts',
+  'src/lib/fuel/providers/oilprices-pk.ts',
+  'src/lib/fuel/providers/autoones-pk.ts',
+  'src/lib/fuel/store/index.ts',
+  'src/lib/fuel/store/memory.ts',
+  'src/lib/fuel/store/supabase.ts',
+  'src/lib/rate-source.ts',
+  'src/lib/rate-http.ts',
+]
 
 /** Files a compiled handler cannot run without, spelled as the tracer spells them. */
 const REQUIRED: Record<string, string[]> = {
@@ -45,6 +88,13 @@ const REQUIRED: Record<string, string[]> = {
   'api/rate.ts': ['src/lib/rate-source.ts', 'src/lib/rate-http.ts'],
   'api/watch.ts': ['src/lib/rate-source.ts', 'src/lib/rate-http.ts', 'src/lib/format.ts'],
   'api/insights.ts': ['src/lib/insight-core.ts', 'src/lib/insight-prompt.ts', 'src/lib/insight-guard.ts'],
+  'api/v1/fuel-prices/index.ts': FUEL_MODULES,
+  'api/v1/fuel-prices/countries.ts': FUEL_MODULES,
+  'api/v1/fuel-prices/types.ts': FUEL_MODULES,
+  'api/v1/fuel-prices/status.ts': FUEL_MODULES,
+  'api/v1/fuel-prices/sync.ts': FUEL_MODULES,
+  'api/v1/fuel-prices/country/[code].ts': FUEL_MODULES,
+  'api/v1/fuel-prices/history/[code].ts': FUEL_MODULES,
 }
 
 type Traced = { files: Set<string>; warnings: string[] }
@@ -72,12 +122,54 @@ describe('the deployed function bundle', () => {
 
       // A parse failure is reported against the entrypoint, and it is the whole
       // bug: the file is uploaded, the modules it imports are not.
-      const unparsed = warnings.filter((message) => message.includes(entry.split('/').pop() ?? entry))
+      // The warning names the absolute path, and it must be *this* file: matching on
+      // a bare basename would confuse `api/v1/fuel-prices/index.ts` with
+      // `src/lib/fuel/providers/index.ts`, which are different files with one job each.
+      const unparsed = warnings.filter((message) => message.includes(`/${entry} as module`))
       expect(unparsed, `${entry} must be parseable as plain JavaScript`).toEqual([])
 
       for (const required of REQUIRED[entry] ?? []) {
         expect([...files], `${entry} must ship ${required}`).toContain(required)
       }
+    }
+  })
+
+  it('ships every file in the fuel library, listed or not', async () => {
+    // The shared glue lists the fuel modules by hand, because the tracer cannot parse
+    // TypeScript and therefore cannot follow their imports. This test is the guard on
+    // that hand-maintained list: a new module forgets nothing, because the file system
+    // is asked rather than the list.
+    const { files } = await trace('api/v1/fuel-prices/index.ts')
+    const library = readdirSync(join(ROOT, 'src/lib/fuel'), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+      .map((entry) => String(entry.parentPath ?? entry.path).replace(`${ROOT}/`, '') + '/' + entry.name)
+      .map((file) => file.replace(/\/+/g, '/'))
+      // A module of nothing but type declarations compiles to an empty file, so it
+      // never has to be uploaded and the tracer is right not to list it.
+      .filter(
+        (file) =>
+          ts
+            .transpileModule(readFileSync(join(ROOT, file), 'utf8'), {
+              compilerOptions: { removeComments: true, module: ts.ModuleKind.ESNext },
+            })
+            .outputText
+            // A module of only type declarations compiles to a bare `export {};`
+            // and nothing else, so there is nothing for the deployer to upload.
+            .replace(/["']use strict["'];?/g, '')
+            .replace(/Object\.defineProperty\([^)]*\);?/g, '')
+            .replace(/export\s*\{\s*\}\s*;?/g, '')
+            .replace(/^\s*$/, '')
+            .trim() !== '',
+      )
+
+    expect(library.length).toBeGreaterThan(10)
+    for (const file of library) {
+      if (BROWSER_ONLY.has(file)) {
+        // And it must stay out of the bundle it does not belong to.
+        expect([...files], `${file} is browser code and must not ship`).not.toContain(file)
+        continue
+      }
+      expect([...files], `the fuel bundle must include ${file}`).toContain(file)
     }
   })
 

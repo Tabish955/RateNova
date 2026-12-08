@@ -7,6 +7,8 @@ import { PairPage } from './pages/Pair'
 import { MethodPage } from './pages/Method'
 import { NotFoundPage } from './pages/NotFound'
 import { PrivacyPage } from './pages/Privacy'
+import { FuelPricesPage } from './pages/FuelPrices'
+import { FuelCountryPage } from './pages/FuelCountry'
 import { ThemeProvider } from './theme'
 
 function ScrollToTop() {
@@ -30,6 +32,8 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/rates" element={<RatesPage />} />
+            <Route path="/fuel-prices" element={<FuelPricesPage />} />
+            <Route path="/fuel-prices/:code" element={<FuelCountryPage />} />
             <Route path="/convert/:pair" element={<PairPage />} />
             <Route path="/method" element={<MethodPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
