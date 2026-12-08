@@ -20,7 +20,9 @@ export function Footer() {
           <Link to="/">Convert</Link>
           <Link to="/rates">Rates</Link>
           <Link to="/method">Method and limits</Link>
+          <Link to="/faq">Questions</Link>
           <Link to="/privacy">Privacy and data</Link>
+          <Link to="/terms">Terms</Link>
         </nav>
 
         <div className="footer-source">

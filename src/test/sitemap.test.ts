@@ -88,6 +88,11 @@ describe('GET /sitemap.xml', () => {
     expect(headers['cache-control']).toMatch(/s-maxage=3600/)
     expect(body.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices</loc>')
+    // Every page a reader can reach without JavaScript's help is listed by hand, and the
+    // countries arrive from the store.
+    expect(body).toContain('<loc>https://ratenova.vercel.app/faq</loc>')
+    expect(body).toContain('<loc>https://ratenova.vercel.app/terms</loc>')
+    expect(body).toContain('<loc>https://ratenova.vercel.app/privacy</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices/PK</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices/IN</loc>')
     expect(body).toContain('<lastmod>2026-12-08</lastmod>')

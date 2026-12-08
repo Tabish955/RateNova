@@ -13,7 +13,11 @@ in the README; this file is the site half, in the order that gets results fastes
 | Structured data (`WebSite`, `Organization`, `WebApplication`, `Dataset`) | `index.html`, in one `application/ld+json` block | Names the site, the app and the fuel dataset as things, not as text |
 | `robots.txt` | `public/robots.txt` | Allows everything but `/api/`, and points at the sitemap |
 | `sitemap.xml` | `/api/v1/fuel-prices/countries?sitemap=1`, rewritten from `/sitemap.xml` in `vercel.json` | One URL per country, generated from the live store, cached an hour. It shares the country-index function because the Hobby plan allows twelve serverless functions per deployment, and a sitemap is a country index |
-| Security headers, `X-Robots-Tag` free | `vercel.json` | Nothing here blocks a crawler |
+| `X-Robots-Tag: noindex` on every host except the real one | `vercel.json` | Preview and branch deployments serve the same pages; without this they compete with the site in the index |
+| Questions page with `FAQPage` structured data | `/faq`, `src/pages/Faq.tsx` | Answers the questions people search for, in markup a search engine can quote |
+| Terms page | `/terms` | A reader can see what the site does and does not promise before relying on a figure |
+| Verification file for Google | `public/googlebacda8490f0b897b.html` | File-method ownership proof, served verbatim |
+| Security headers | `vercel.json` | CSP and friends; nothing here blocks a crawler |
 
 Two things the code cannot do for you: prove you own the site to a search engine, and ask
 for a first crawl. Both are console jobs.
@@ -86,7 +90,28 @@ Bing, Yandex and Seznam accept instant URL notifications. The key is a file you 
 - No cookie banner, no interstitials, no autoplay: nothing between a reader and the page.
 - `lang="en"` on `<html>`, which is what tells a crawler the page's language.
 
-## 5. What not to do
+## 5. A checklist from outside, audited
+
+A widely shared "micro-tool website checklist" asks for ten things. Here is what this
+repository does about each, including the two that were deliberately refused.
+
+| Asked for | State |
+| --- | --- |
+| Logo and favicon, generated properly | Done: `public/logo.svg`, `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `site.webmanifest` |
+| Mobile responsive | Done by hand, one stylesheet, no framework |
+| On-page SEO copy | Done: a lede and real prose on every page, not a keyword block |
+| FAQ section with `FAQPage` JSON-LD | Done: `/faq`, eight questions and answers that match the code |
+| Privacy policy | Done: `/privacy` |
+| About page | Done: `/method` carries it, including the licences |
+| Terms and conditions | Done: `/terms` |
+| Contact page | Not a page: an issue on the repository is the contact route, and it is stated on `/terms` |
+| Error pages (404, 500) | 404 done: `/anything-else` renders a real page with a way back. A 500 is a server failure the SPA never sees; Vercel answers it, and inventing a client page for it would not help |
+| `robots.txt` | Done: allows everything but `/api/`, points at the sitemap |
+| `sitemap.xml` | Done: generated from the live store, one URL per country |
+| Google Analytics | **Refused, on purpose.** The site promises no analytics in its privacy page, its footer and its README. Adding a tracker to a page that says there is none is worse than having no traffic measurement; Search Console already reports impressions and queries without a script |
+| `_headers` file for Cloudflare Pages | Not applicable: this deploys to Vercel, where the equivalent is `vercel.json` `headers`. The useful half of that idea is kept: preview hosts now send `X-Robots-Tag: noindex` |
+
+## 6. What not to do
 
 - Do not buy links or submit to "1,000 directories". It is the fastest way to be ignored.
 - Do not add hidden text or a wall of keywords. The pages already say what they are.
@@ -95,7 +120,7 @@ Bing, Yandex and Seznam accept instant URL notifications. The key is a file you 
   today", "USD to PKR rate 8 December 2026") because those match what the site uniquely
   has: a dated, sourced number. A custom domain later is worth more than any on-page trick.
 
-## 6. Measuring it
+## 7. Measuring it
 
 - Search Console → **Performance**: queries, impressions, click-through. Give it two weeks
   before drawing conclusions.

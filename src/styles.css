@@ -440,6 +440,31 @@ html {
   }
 }
 
+/* Questions: a flat list of rulings, not a card stack. One rule between items, the
+   question set at reading size, the answer at body size. */
+.faq-list {
+  border-top: 1px solid var(--rule-strong);
+}
+
+.faq-item {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq-question {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.faq-answer {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+
 .search-trigger-key {
   padding: 1px 4px;
   border: 1px solid var(--rule);
