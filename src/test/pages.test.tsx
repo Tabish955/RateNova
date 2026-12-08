@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
@@ -22,6 +22,24 @@ describe('Pages', () => {
     expect(await screen.findByDisplayValue('276.38')).toBeInTheDocument()
     expect(screen.getByDisplayValue('1.00')).toBeInTheDocument()
     expect(document.title).toBe('Rate Nova | Free Currency Converter')
+  })
+
+  it('condenses the masthead once the page has moved, and only then', async () => {
+    renderAt('/')
+    const rail = document.querySelector('.masthead')
+    expect(rail).not.toHaveAttribute('data-stuck')
+
+    Object.defineProperty(window, 'scrollY', { value: 140, configurable: true })
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+    await waitFor(() => expect(rail).toHaveAttribute('data-stuck', 'true'))
+
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+    await waitFor(() => expect(rail).not.toHaveAttribute('data-stuck'))
   })
 
   it('navigates to the rates page and the method', async () => {

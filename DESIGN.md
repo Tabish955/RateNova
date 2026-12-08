@@ -14,7 +14,7 @@ The market leaders (XE, OANDA, Wise) all sell something next: transfers, cards, 
 |---|---|---|
 | ENERGY | 2 | Confident masthead and type, no shouting. One accent, used at the active control and links. |
 | RHYTHM | 3 | Hero is asymmetric (prose left, instrument right); the pair section is a wide chart beside a narrow list; the rate sheet is a dense full-width table; the method section is text only. No repeated section template. |
-| MOTION | 2 | 150 to 250ms transitions on state changes, a chart line that draws once, a 220ms count transition on the result. All disabled under `prefers-reduced-motion`. |
+| MOTION | 2 | One curve and three lengths, held as tokens (`--ease`, `--dur-1` to `--dur-3`): 140ms for colour, 200ms for a panel, 260ms for the rail. A chart line that draws once, a 220ms count transition on the result. All disabled under `prefers-reduced-motion`. |
 
 ## Identity
 
@@ -53,6 +53,8 @@ star where the line is heading.
 - **A command palette, not a search page.** `⌘K` or `/` opens one dialog over any page: codes, names, pairs, destinations. Results are ranked by what was typed, and the footer states the three keys that matter.
 - **Since your last visit.** Stored per pair, written once per visit, shown as a signed percentage beside the date. It is personal history the tool already has, not a new data source.
 - **A printed slip.** Print styles hide the site and print one slip: mark, pair, amounts, rate, date, caveat. It is the tangible version of the product's claim.
+- **The rail, not a floating bar.** The masthead is the page's one fixed piece of furniture: opaque paper, a hairline under it, six pixels of condensation once the page has moved. No blur, no shadow, no transparency, because a printed sheet does not float. On a phone it lets go and scrolls away, since wrapped to two rows it would cost a sixth of the screen. Anchors carry a scroll margin so `#fuel-credits` lands under the rail rather than behind it, and print sets it back to static.
+- **A chart you can drive.** The plot takes focus. The pointer scrubs it, the arrow keys walk it a day at a time, Home and End go to the ends, Escape puts the ruler away, and a live region speaks the rate and the date the pointer would have shown. It is the same readout by another hand.
 
 ## The readout
 
@@ -103,6 +105,8 @@ Two neutrals and one accent. Green is the banknote/settlement green; red exists 
 - Data views carry three states: loading (ruled skeleton with reserved height), empty (a note inside a dashed rule), error (note plus a retry control).
 - Direction is shown with a caret and a signed percentage, never colour alone.
 - Focus: 2px accent outline offset 2px on every control, plus a 2px accent underline on the amount field when focused.
+- Type finishing: headings balance their lines and ask the serif for its optical size; prose uses `pretty` so the last line is not left with one word. Figures are tabular wherever they are compared.
+- Contrast: `prefers-contrast: more` firms the same palette one notch instead of maintaining a second theme.
 
 ## Voice
 

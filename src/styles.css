@@ -19,6 +19,12 @@
   --sans: 'Libre Franklin Variable', 'Helvetica Neue', Arial, sans-serif;
   --max: 1180px;
   --pad: clamp(18px, 4vw, 48px);
+  /* Motion: one curve, three lengths. Nothing on this site moves for longer than
+     260ms, and everything that moves uses the same deceleration. */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-1: 140ms;
+  --dur-2: 200ms;
+  --dur-3: 260ms;
   color-scheme: light;
 }
 
@@ -38,6 +44,22 @@
   --logo-line: #16130d;
   --logo-spark: #0c5c46;
   color-scheme: dark;
+}
+
+/* Readers who ask for more contrast get the same palette one notch firmer, rather
+   than a second theme to maintain. */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-soft: #3c3729;
+    --rule: #b3aa94;
+    --rule-strong: #8a8168;
+  }
+
+  [data-theme='dark'] {
+    --ink-soft: #d6cfbd;
+    --rule: #4a473b;
+    --rule-strong: #6b6754;
+  }
 }
 
 *,
@@ -69,6 +91,24 @@ h3 {
   letter-spacing: -0.015em;
   line-height: 1.08;
   color: var(--ink);
+}
+
+/* Balance the lines of a heading, leave the last line of prose alone; ask the serif
+   for its optical size rather than letting the browser pick one per breakpoint. */
+h1,
+h2,
+h3,
+.chart-title,
+.fuel-price-title {
+  text-wrap: balance;
+  font-optical-sizing: auto;
+}
+
+p,
+li,
+.readout-text,
+.state-note {
+  text-wrap: pretty;
 }
 
 h1 {
@@ -225,9 +265,25 @@ a:active {
 
 /* Masthead */
 
+/* The masthead is the page's one fixed piece of furniture. It stays put so the
+   destinations and the theme control are always one click away, and it condenses by
+   a few pixels once the page has moved, which is the only signal that the reader has
+   left the top. Opaque paper, not frosted glass: the ruling stays crisp. */
 .masthead {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
+  transition: border-color var(--dur-2) var(--ease);
+}
+
+.masthead[data-stuck='true'] {
+  border-bottom-color: var(--rule-strong);
+}
+
+.masthead[data-stuck='true'] .wordmark {
+  font-size: clamp(1.2rem, 1.85vw, 1.34rem);
 }
 
 .masthead-inner {
@@ -237,6 +293,23 @@ a:active {
   min-height: 78px;
   padding-block: 10px;
   flex-wrap: wrap;
+  transition:
+    min-height var(--dur-2) var(--ease),
+    padding-block var(--dur-2) var(--ease);
+}
+
+.masthead[data-stuck='true'] .masthead-inner {
+  min-height: 62px;
+  padding-block: 6px;
+}
+
+/* An anchor should land below the rail, not under it. */
+[id] {
+  scroll-margin-top: 96px;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 .brand {
@@ -263,6 +336,7 @@ a:active {
   font-weight: 500;
   letter-spacing: -0.012em;
   line-height: 1;
+  transition: font-size var(--dur-2) var(--ease);
 }
 
 .footer-wordmark .wordmark {
@@ -287,10 +361,14 @@ a:active {
   font-weight: 500;
   text-decoration: none;
   border-bottom: 2px solid transparent;
+  transition:
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
 }
 
 .nav-link:hover {
   color: var(--ink);
+  border-bottom-color: var(--rule-strong);
 }
 
 .nav-link.active {
@@ -1470,6 +1548,35 @@ a:active {
   touch-action: pan-y;
 }
 
+/* The plot is a control as well as a picture: it takes focus, the arrow keys walk it
+   day by day, and the ring is the same accent ring every other control gets. */
+.chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart-plot:focus-visible .chart-crosshair {
+  background: var(--accent);
+}
+
+/* Thin, self-effacing scrollbars wherever a list scrolls inside a panel. */
+.picker-list,
+.palette-list,
+.table-wrap,
+.readout-body,
+.slip-panel {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+:where(input, select, textarea) {
+  accent-color: var(--accent);
+}
+
+.amount-input {
+  caret-color: var(--accent);
+}
+
 .chart-svg {
   display: block;
   width: 100%;
@@ -2395,6 +2502,12 @@ a:active {
 }
 
 @media (max-width: 760px) {
+  /* Wrapped to two rows the rail would eat a sixth of the screen, so on a phone it
+     scrolls away like everything else. */
+  .masthead {
+    position: static;
+  }
+
   .masthead-inner {
     gap: 8px 14px;
     padding-block: 12px;
@@ -2527,6 +2640,11 @@ a:active {
 @media print {
   @page {
     margin: 16mm;
+  }
+
+  .masthead,
+  .ticker {
+    position: static;
   }
 
   body {
