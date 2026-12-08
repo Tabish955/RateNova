@@ -134,10 +134,13 @@ export function resolvePrice(
   confidence += Math.min(0.05 * Math.max(0, agrees), 0.05)
   if (disagreements.length) confidence -= 0.25
   if (stale) confidence -= 0.3
-  // An effective date in the future is an announcement, not an observation: it is
+  // An effective date still to come is an announcement, not an observation: it is
   // real, but nobody has bought fuel at that price yet, so it does not get full
-  // weight until the day arrives.
-  const effective = winner.effectiveDate ? Date.parse(`${winner.effectiveDate}T23:59:59Z`) : null
+  // weight until the day arrives. The comparison is against the *start* of the
+  // effective day, not its end: a notification that took effect this morning is in
+  // force now, and reading the end of the day would penalise every price on the day
+  // it was published.
+  const effective = winner.effectiveDate ? Date.parse(`${winner.effectiveDate}T00:00:00Z`) : null
   if (effective && Number.isFinite(effective) && effective > now) confidence -= 0.05
 
   const resolution: Resolution = {
