@@ -362,6 +362,35 @@ describe('the archive behind a young store', () => {
     expect(seeded?.source).toBe('oilprices-pk')
   })
 
+  it('fills a thin store even when every provider was read a minute ago', async () => {
+    let calls = 0
+    const archive = {
+      ...oilprices,
+      historyCountry: 'PK',
+      fetchHistory: async (ctx: any, options: { days: number }) => {
+        calls += 1
+        return oilpricesHistoryFromPayload(ARCHIVE, { days: options.days, now: ctx.now })
+      },
+    }
+
+    await runSync({ store: createMemoryStore(), providers: [archive as Provider], getJson: fakeGetJson() as any, now: NOW })
+    expect(calls).toBe(1)
+
+    // A fresh deployment: empty store, provider state that says "just read". No provider
+    // is due, and the chart still needs its history.
+    const fresh = createMemoryStore()
+    const outcome = await runSync({
+      store: fresh,
+      providers: [archive as Provider],
+      getJson: fakeGetJson() as any,
+      now: NOW + 1000,
+    })
+
+    expect(calls).toBe(2)
+    expect(outcome.runs).toHaveLength(0)
+    expect((await fresh.history('PK', 'petrol_regular', 50)).length).toBeGreaterThan(1)
+  })
+
   it('does not fetch the archive again once the series has depth', async () => {
     const store = createMemoryStore()
     let calls = 0
