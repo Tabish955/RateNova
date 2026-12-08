@@ -61,6 +61,44 @@ function describe(options) {
   return `Newest published ${pair}${figure}, from the file dated ${date} (${source}), checked ${checkedAt}.${lag}`
 }
 
+/**
+ * One upstream round per minute per instance, and a CDN copy for two.
+ *
+ * The number this endpoint publishes is written once a day. Fetching it again for
+ * every visitor is work nobody asked for: three mirrors each time, a function
+ * invocation each time, and a crowd of ten thousand people arriving at once is ten
+ * thousand identical questions. So the *collection* is shared: the first request in an
+ * instance asks the mirrors and everyone else inside the minute waits on the same
+ * promise. `checkedAt` reports when the mirrors were actually read, not when this
+ * response was written, so a cached answer never pretends to be fresher than it is.
+ *
+ * `?fresh=1` bypasses both layers by design: a caller that wants the mirrors asked
+ * now asks for it explicitly, and that answer is marked uncacheable.
+ */
+const COLLECT_MS = 60_000
+const COLLECTIONS = new Map()
+
+async function collectShared({ base, today, fresh, getJson }) {
+  if (fresh) return { collected: await collectNewest({ base, today, fresh, getJson }), at: Date.now() }
+
+  const now = Date.now()
+  const hit = COLLECTIONS.get(base)
+  if (hit && now - hit.at < COLLECT_MS) return { collected: await hit.promise, at: hit.at }
+
+  const promise = collectNewest({ base, today, fresh, getJson })
+  COLLECTIONS.set(base, { at: now, promise })
+  promise.catch(() => COLLECTIONS.delete(base))
+  return { collected: await promise, at: now }
+}
+
+/** Test hook: forget the shared collection between cases. */
+export function resetCollections() {
+  COLLECTIONS.clear()
+}
+
+/** A shared answer may sit on the CDN for this long, and be revalidated for longer. */
+const SHARED_CACHE = 'public, max-age=0, s-maxage=120, stale-while-revalidate=3600'
+
 export default async function handler(req, res) {
   beginJson(res)
 
@@ -81,9 +119,11 @@ export default async function handler(req, res) {
 
   const now = new Date()
   const today = now.toISOString().slice(0, 10)
-  const checkedAt = now.toISOString()
 
-  const collected = await collectNewest({ base, today, fresh, getJson })
+  const shared = await collectShared({ base, today, fresh, getJson })
+  const collected = shared.collected
+  // The moment the mirrors were read, which for a shared answer is earlier than now.
+  const checkedAt = new Date(shared.at).toISOString()
 
   if (!collected.file) {
     res.status(502).json({
@@ -101,6 +141,8 @@ export default async function handler(req, res) {
 
   const { file, source } = collected
   const rate = target ? file.rates[target] : undefined
+
+  res.setHeader('Cache-Control', fresh ? 'no-store, max-age=0' : SHARED_CACHE)
 
   // Insertion order is the order a person reads it in, so the sentence comes first.
   res.status(200).json({

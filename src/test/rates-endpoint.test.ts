@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import handler from '../../api/rates'
-import pairHandler from '../../api/rate'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import handler, { resetCollections } from '../../api/rates'
+import pairHandler, { resetCollections as resetPairCollections } from '../../api/rate'
 
 /** The endpoint dates its reply from the real clock, so the suite does the same. */
 const utcToday = () => new Date().toISOString().slice(0, 10)
@@ -45,6 +45,13 @@ function stubUpstreams(handlerFor: (url: string) => Response) {
 }
 
 describe('/api/rates', () => {
+  // The endpoint shares one upstream collection per minute per instance, which is the
+  // point of it; each case starts from a clean slate so it reads its own stub.
+  beforeEach(() => {
+    resetCollections()
+    resetPairCollections()
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -56,7 +63,8 @@ describe('/api/rates', () => {
     const sent = await call({ url: '/?base=USD&target=PKR' })
 
     expect(sent.status).toBe(200)
-    expect(sent.headers['Cache-Control']).toBe('no-store, max-age=0')
+    // Shared, bounded: the mirrors were read once and the answer may be reused.
+    expect(sent.headers['Cache-Control']).toBe('public, max-age=0, s-maxage=120, stale-while-revalidate=3600')
     expect(sent.body.date).toBe(utcToday())
     expect(sent.body.rate).toBeCloseTo(277.039652, 6)
     expect(sent.body.source).toBe('unpkg')
@@ -120,6 +128,29 @@ describe('/api/rates', () => {
     expect(post.status).toBe(405)
   })
 
+  it('asks the mirrors once for a crowd, and marks the answer reusable', async () => {
+    const upstreams = stubUpstreams(() => reply(file(utcToday(), 277.039652)))
+
+    const first = await call({ url: '/?base=USD&target=PKR' })
+    const second = await call({ url: '/?base=USD&target=PKR' })
+
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+    expect(second.body.rate).toBe(first.body.rate)
+    // The second visitor waited on the first one's promise: no extra upstream reads.
+    const asked = upstreams.mock.calls.length
+    expect(asked).toBeGreaterThan(0)
+    // The answer says when the mirrors were read, not when it was written.
+    expect(second.body.checkedAt).toBe(first.body.checkedAt)
+
+    // A caller that genuinely needs the files re-read asks for it, and gets a reply
+    // nobody is allowed to keep.
+    const fresh = await call({ url: '/?base=USD&target=PKR&fresh=1' })
+    expect(upstreams.mock.calls.length).toBe(asked * 2)
+    expect(fresh.headers['Cache-Control']).toBe('no-store, max-age=0')
+    expect(Date.parse(`${fresh.body.checkedAt}`)).toBeGreaterThanOrEqual(Date.parse(`${first.body.checkedAt}`))
+  })
+
   it('defaults to USD when no base is given', async () => {
     stubUpstreams(() => reply(file(utcToday(), 277.039652)))
 
@@ -130,6 +161,11 @@ describe('/api/rates', () => {
 })
 
 describe('/api/rate, the one-pair twin', () => {
+  beforeEach(() => {
+    resetCollections()
+    resetPairCollections()
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -142,7 +178,8 @@ describe('/api/rate, the one-pair twin', () => {
     const sent = await call({ url: '/?from=USD&to=PKR' }, pairHandler as unknown as typeof handler)
 
     expect(sent.status).toBe(200)
-    expect(sent.headers['Cache-Control']).toBe('no-store, max-age=0')
+    // Shared, bounded: the mirrors were read once and the answer may be reused.
+    expect(sent.headers['Cache-Control']).toBe('public, max-age=0, s-maxage=120, stale-while-revalidate=3600')
     expect(sent.body).toMatchObject({
       date: utcToday(),
       rate: 277.039652,

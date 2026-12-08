@@ -3,7 +3,7 @@ import { BRAND } from '../lib/brand'
 import { useTheme } from '../theme'
 import { Logo } from './Logo'
 import { PALETTE_EVENT } from './CommandPalette'
-import { SearchIcon } from './icons'
+import { MoonIcon, SearchIcon, SunIcon } from './icons'
 
 export function Masthead() {
   const { theme, setTheme } = useTheme()
@@ -41,17 +41,29 @@ export function Masthead() {
           <kbd className="search-trigger-key">⌘K</kbd>
         </button>
 
-        <div className="theme-switch" role="group" aria-label="Theme">
+        {/* Two icons rather than two words: the control is a state, and a sun and a
+            moon say which one without spending the width of the word on it. The
+            accessible name still spells it out for a screen reader. */}
+        <div className="theme-switch" role="group" aria-label="Colour theme">
           <button
             type="button"
             className="theme-btn"
             aria-pressed={theme === 'light'}
+            aria-label="Light theme"
+            title="Light theme"
             onClick={() => setTheme('light')}
           >
-            Light
+            <SunIcon />
           </button>
-          <button type="button" className="theme-btn" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>
-            Dark
+          <button
+            type="button"
+            className="theme-btn"
+            aria-pressed={theme === 'dark'}
+            aria-label="Dark theme"
+            title="Dark theme"
+            onClick={() => setTheme('dark')}
+          >
+            <MoonIcon />
           </button>
         </div>
       </div>

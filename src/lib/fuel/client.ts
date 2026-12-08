@@ -14,7 +14,7 @@
  */
 
 import type { FuelStatus, PriceDefinition, VerificationStatus } from './types.js'
-import { unitLabel } from './units.js'
+import { unitLabel, unitSuffix } from './units.js'
 
 export type FuelRow = {
   country: string
@@ -61,6 +61,37 @@ export type CountryFuel = FuelRow & {
   history: HistoryPoint[]
 }
 
+export type HeadlinePrice = {
+  fuel: string
+  fuelName: string
+  price: number
+  currency: string
+  unit: string
+  priceUsd: number | null
+  status: VerificationStatus
+  effectiveDate: string | null
+}
+
+/**
+ * One country, not one fuel.
+ *
+ * The list is grouped by country because that is how a visitor shops for this: they
+ * know where they are going, not which grade they want first. `headline` carries up
+ * to four prices so a row can say what a country charges without a second request,
+ * and the country page carries the rest.
+ */
+export type CountryRow = {
+  code: string
+  name: string
+  fuels: number
+  best: VerificationStatus
+  lastVerifiedAt: string
+  headline: HeadlinePrice[]
+  fuelKeys: string[]
+  currencies: string[]
+  disputed: number
+}
+
 export type CountryPayload = {
   country: string
   countryName: string
@@ -95,6 +126,11 @@ export function fetchPrices(filters: FuelFilters = {}, signal?: AbortSignal) {
   }
   const query = params.toString()
   return getJson<FuelRow[]>(`/api/v1/fuel-prices${query ? `?${query}` : ''}`, signal)
+}
+
+/** Every country with at least one published price, already grouped. */
+export function fetchCountries(signal?: AbortSignal) {
+  return getJson<CountryRow[]>('/api/v1/fuel-prices/countries', signal)
 }
 
 export function fetchCountry(code: string, signal?: AbortSignal) {
@@ -143,6 +179,11 @@ export function usdPrice(value: number | null | undefined): string {
 
 export function unitText(unit: string): string {
   return unitLabel(unit)
+}
+
+/** The short unit for a column of figures: L, gal, kg, m³. */
+export function unitShort(unit: string): string {
+  return unitSuffix(unit)
 }
 
 export const STATUS_COPY: Record<VerificationStatus, { label: string; hint: string }> = {

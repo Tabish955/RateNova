@@ -1,6 +1,19 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { HistoryPoint } from '../../lib/fuel/client'
 import { localPrice, unitText } from '../../lib/fuel/client'
+
+const DAY = 24 * 60 * 60 * 1000
+
+const RANGES = [
+  { key: '30', days: 30, label: '30 days' },
+  { key: '90', days: 90, label: '90 days' },
+  { key: 'all', days: 0, label: 'All' },
+] as const
+
+type RangeKey = (typeof RANGES)[number]['key']
+
+/** How many rows the accessible table shows before it says how many it held back. */
+const TABLE_ROWS = 18
 
 /**
  * A price's own history, drawn as it happened.
@@ -9,6 +22,12 @@ import { localPrice, unitText } from '../../lib/fuel/client'
  * otherwise (smoothing, interpolation, a filled area implying continuity) would be
  * inventing data. So the points are placed by date, joined by straight segments, and
  * the caption states how many changes it is based on.
+ *
+ * The range buttons are the question visitors actually ask ("what has it done lately"),
+ * and the window is measured from today rather than from the newest point, so a price
+ * that has not moved in a year does not look busy just because the axis stretches. When
+ * a range opens with no change inside it, the price in force before the window is
+ * carried in so the line has a level to start from, and the caption says so.
  *
  * The table underneath is not decoration. It is the accessible version, and for a
  * regulator's notification it is also the more useful one: the exact date each price
@@ -26,15 +45,55 @@ export function PriceHistory({
   label: string
 }) {
   const gradient = useId().replace(/:/g, '')
-  const series = [...points].sort((a, b) => a.date.localeCompare(b.date))
+  const [range, setRange] = useState<RangeKey>('90')
+  const everything = [...points].sort((a, b) => a.date.localeCompare(b.date))
 
-  if (series.length < 2) {
+  const controls = (
+    <div className="fuel-history-range" role="group" aria-label={`History range for ${label}`}>
+      {RANGES.map((entry) => (
+        <button
+          key={entry.key}
+          type="button"
+          className="fuel-range-btn"
+          aria-pressed={range === entry.key}
+          onClick={() => setRange(entry.key)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (everything.length < 2) {
     return (
-      <p className="fuel-history-empty">
-        {series.length === 1
-          ? 'One price on record. The history starts the next time this price changes.'
-          : 'No stored history for this fuel yet.'}
-      </p>
+      <div className="fuel-history">
+        {controls}
+        <p className="fuel-history-empty">
+          {everything.length === 1
+            ? 'One price on record. The history starts the next time this price changes.'
+            : 'No stored history for this fuel yet.'}
+        </p>
+      </div>
+    )
+  }
+
+  const days = RANGES.find((entry) => entry.key === range)?.days ?? 0
+  const cutoff = days ? Date.now() - days * DAY : Number.NEGATIVE_INFINITY
+  const series = everything.filter((point) => Date.parse(point.date) >= cutoff)
+
+  // A range with fewer than two changes is not a trend, and stretching two points over
+  // it or inventing a level inside it would be. Say what is in force instead.
+  if (series.length < 2) {
+    const inForce = series.length === 1 ? series[0] : everything[everything.length - 1]
+    return (
+      <div className="fuel-history">
+        {controls}
+        <p className="fuel-history-empty">
+          {series.length === 1
+            ? `Only one price in the last ${days} days: ${localPrice(inForce.price, currency)} per ${unitText(unit)}, in force since ${inForce.date}.`
+            : `No change in the last ${days} days. The price in force took effect ${inForce.date}.`}
+        </p>
+      </div>
     )
   }
 
@@ -64,9 +123,13 @@ export function PriceHistory({
   const path = series.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.date).toFixed(1)},${y(point.price).toFixed(1)}`).join(' ')
   const latest = series[series.length - 1]
   const earliest = series[0]
+  const shown = [...series].reverse()
+  const hidden = shown.length - TABLE_ROWS
 
   return (
     <figure className="fuel-history">
+      {controls}
+
       <svg
         className="fuel-history-svg"
         viewBox={`0 0 ${width} ${height}`}
@@ -98,12 +161,14 @@ export function PriceHistory({
           High <strong className="num">{localPrice(max, currency)}</strong>
         </span>
         <span>
-          {series.length} change{series.length === 1 ? '' : 's'} on record, newest {latest.date}
+          {series.length} {series.length === 1 ? 'price' : 'prices'} on record, newest {latest.date}
         </span>
       </figcaption>
 
       <table className="fuel-history-table">
-        <caption className="visually-hidden">Recorded prices for {label}, newest first</caption>
+        <caption className="visually-hidden">
+          Recorded prices for {label}, {range === 'all' ? 'all dates' : `last ${days} days`}, newest first
+        </caption>
         <thead>
           <tr>
             <th scope="col">Took effect</th>
@@ -113,7 +178,7 @@ export function PriceHistory({
           </tr>
         </thead>
         <tbody>
-          {[...series].reverse().map((point) => (
+          {shown.slice(0, TABLE_ROWS).map((point) => (
             <tr key={`${point.date}-${point.price}-row`}>
               <th scope="row">{point.date}</th>
               <td className="num">{localPrice(point.price, currency)}</td>
@@ -121,6 +186,12 @@ export function PriceHistory({
           ))}
         </tbody>
       </table>
+      {hidden > 0 ? (
+        <p className="fuel-history-more">
+          {hidden} earlier {hidden === 1 ? 'change' : 'changes'} in this range are not listed here. The full series is
+          in the history API for this country.
+        </p>
+      ) : null}
     </figure>
   )
 }

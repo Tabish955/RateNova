@@ -1,30 +1,26 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { CountryTable } from '../components/fuel/CountryTable'
 import { FuelStats } from '../components/fuel/FuelStats'
-import { FuelTable } from '../components/fuel/FuelTable'
-import { useFuelPrices, useFuelStatus } from '../hooks/fuel'
+import { useFuelCountries, useFuelStatus } from '../hooks/fuel'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { pageTitle } from '../lib/brand'
+import { fold } from '../lib/fuel/countries'
 import { FUELS } from '../lib/fuel/fuels'
 import { STATUS_COPY } from '../lib/fuel/client'
 
-const STATUS_ORDER = ['official', 'corroborated', 'single', 'disputed', 'stale'] as const
+const EVIDENCE_ORDER = ['official', 'corroborated', 'single'] as const
 
 export function FuelPricesPage() {
   const [params, setParams] = useSearchParams()
   const fuel = params.get('fuel') ?? 'all'
-  const status = params.get('status') ?? 'all'
+  const evidence = params.get('evidence') ?? 'all'
   const query = params.get('q') ?? ''
   const onlyVerified = params.get('availability') === 'verified'
   const [search, setSearch] = useState(query)
 
-  const filters = useMemo(
-    () => ({ fuel, status, query, availability: onlyVerified ? ('verified' as const) : ('all' as const) }),
-    [fuel, status, query, onlyVerified],
-  )
-
-  const prices = useFuelPrices(filters)
-  const live = useFuelStatus(() => prices.retry())
+  const countries = useFuelCountries()
+  const live = useFuelStatus(() => countries.retry())
   const now = Date.now()
 
   useDocumentTitle(
@@ -44,8 +40,21 @@ export function FuelPricesPage() {
     )
   }
 
-  const rows = prices.data ?? []
-  const showEmpty = prices.status === 'ready' && rows.length === 0
+  // Filtering is local: the whole grouped list is already in memory, so a keystroke
+  // costs nothing and a thousand visitors typing cost a thousand nothing.
+  const rows = useMemo(() => {
+    const needle = fold(search)
+    return (countries.data ?? []).filter((row) => {
+      if (fuel !== 'all' && !row.fuelKeys.includes(fuel)) return false
+      if (evidence !== 'all' && row.best !== evidence) return false
+      if (onlyVerified && (row.best === 'disputed' || row.best === 'stale')) return false
+      if (needle && !fold(row.code).includes(needle) && !fold(row.name).includes(needle)) return false
+      return true
+    })
+  }, [countries.data, evidence, fuel, onlyVerified, search])
+
+  const total = countries.data?.length ?? 0
+  const showEmpty = countries.status === 'ready' && rows.length === 0
 
   return (
     <>
@@ -53,8 +62,9 @@ export function FuelPricesPage() {
         <h1>Fuel prices, by country</h1>
         <p className="page-lede">
           What a litre or a kilogram actually costs at the national level, in the currency it is set in and in
-          dollars, with the date it took effect and the sources that agree on it. Where sources disagree, both
-          figures are shown and neither is preferred silently.
+          dollars, with the date it took effect and how many independent sources agree on it. One row per country;
+          open it for every grade it publishes. Where sources disagree, both figures are shown and neither is
+          preferred silently.
         </p>
         <p className="page-meta">
           Country level only. No city or station prices, no averages across countries, and nothing published
@@ -97,10 +107,10 @@ export function FuelPricesPage() {
               </select>
             </label>
             <label className="fuel-select">
-              <span>Status</span>
-              <select value={status} onChange={(event) => update('status', event.target.value)}>
+              <span>Best evidence</span>
+              <select value={evidence} onChange={(event) => update('evidence', event.target.value)}>
                 <option value="all">Any status</option>
-                {STATUS_ORDER.map((key) => (
+                {EVIDENCE_ORDER.map((key) => (
                   <option key={key} value={key}>
                     {STATUS_COPY[key].label}
                   </option>
@@ -113,20 +123,21 @@ export function FuelPricesPage() {
             type="button"
             className={onlyVerified ? 'chip is-on' : 'chip'}
             aria-pressed={onlyVerified}
+            title="Hide countries whose best evidence is disputed or stale."
             onClick={() => update('availability', onlyVerified ? 'all' : 'verified')}
           >
             Hide disputed and stale
           </button>
         </div>
 
-        {prices.status === 'error' ? (
+        {countries.status === 'error' ? (
           <div className="state-note" role="alert">
-            <span>{prices.error ?? 'Fuel prices could not be loaded.'}</span>
-            <button type="button" className="link-button" onClick={prices.retry}>
+            <span>{countries.error ?? 'Fuel prices could not be loaded.'}</span>
+            <button type="button" className="link-button" onClick={countries.retry}>
               Try again
             </button>
           </div>
-        ) : prices.status === 'loading' && !prices.data ? (
+        ) : countries.status === 'loading' && !countries.data ? (
           <div className="sheet-skeleton" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5, 6].map((row) => (
               <span key={row} className="skeleton-line" />
@@ -137,15 +148,19 @@ export function FuelPricesPage() {
           </div>
         ) : showEmpty ? (
           <p className="state-note">
-            No price matches these filters yet. Clearing them shows everything that is published.
+            No country matches these filters yet. Clearing them shows everything that is published.
           </p>
         ) : (
           <>
-            <FuelTable rows={rows} changed={prices.changed} now={now} />
+            <CountryTable rows={rows} changed={countries.changed} now={now} />
             <p className="fuel-attribution">
-              {rows.length} price{rows.length === 1 ? '' : 's'} shown. Data: OpenVan.camp (CC BY 4.0) for
-              international coverage, OilPrices.pk (CC BY 4.0) and AutoOnes for Pakistan, traced to OGRA
-              notifications. Each figure links to the source that published it.
+              {rows.length === total
+                ? `${total} ${total === 1 ? 'country' : 'countries'} shown.`
+                : `${rows.length} of ${total} countries shown.`}{' '}
+              Each figure is a national price as published, kept in the currency and unit the publisher states.
+              Open a country for every grade, the change against its previous price, and its history. Credits and
+              licences for the open data sets behind these figures are on the{' '}
+              <Link to="/method">method page</Link>.
             </p>
           </>
         )}

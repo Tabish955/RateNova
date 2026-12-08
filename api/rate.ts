@@ -28,6 +28,28 @@ const TIMEOUT_MS = 8_000
 
 const getJson = serverGetJson(TIMEOUT_MS)
 
+/** The same sharing rule as `/api/rates`, in miniature: one collection per minute. */
+const COLLECT_MS = 60_000
+const COLLECTIONS = new Map()
+
+async function collectShared({ base, today, fresh, getJson }) {
+  if (fresh) return { collected: await collectNewest({ base, today, fresh, getJson }), at: Date.now() }
+
+  const now = Date.now()
+  const hit = COLLECTIONS.get(base)
+  if (hit && now - hit.at < COLLECT_MS) return { collected: await hit.promise, at: hit.at }
+
+  const promise = collectNewest({ base, today, fresh, getJson })
+  COLLECTIONS.set(base, { at: now, promise })
+  promise.catch(() => COLLECTIONS.delete(base))
+  return { collected: await promise, at: now }
+}
+
+/** Test hook: forget the shared collection between cases. */
+export function resetCollections() {
+  COLLECTIONS.clear()
+}
+
 export default async function handler(req, res) {
   beginJson(res)
 
@@ -45,9 +67,11 @@ export default async function handler(req, res) {
     return
   }
 
-  const checkedAt = new Date().toISOString()
-  const today = checkedAt.slice(0, 10)
-  const collected = await collectNewest({ base: from, today, fresh: firstValue(query.fresh) === '1', getJson })
+  const fresh = firstValue(query.fresh) === '1'
+  const today = new Date().toISOString().slice(0, 10)
+  const shared = await collectShared({ base: from, today, fresh, getJson })
+  const collected = shared.collected
+  const checkedAt = new Date(shared.at).toISOString()
 
   if (!collected.file) {
     res.status(502).json({
@@ -65,6 +89,7 @@ export default async function handler(req, res) {
   }
 
   const rate = collected.file.rates[to]
+  res.setHeader('Cache-Control', fresh ? 'no-store, max-age=0' : 'public, max-age=0, s-maxage=120, stale-while-revalidate=3600')
   res.status(200).json({
     date: collected.file.date,
     rate: typeof rate === 'number' ? rate : null,
