@@ -30,4 +30,15 @@ export type Provider = {
   fetchAll(ctx: ProviderContext): Promise<SourceObservation[]>
   /** One country, where the provider supports narrowing; used for the fast path. */
   fetchCountry?(code: string, ctx: ProviderContext): Promise<SourceObservation[]>
+  /**
+   * Past prices from the provider's own archive, where it publishes one.
+   *
+   * Optional, and used only to fill a store that has no history yet: an observation
+   * from an archive is a real notified price with its real effective date, not an
+   * estimate, which is why it can be drawn. A provider that only publishes today's
+   * figure simply omits this.
+   */
+  fetchHistory?(ctx: ProviderContext, options: { days: number }): Promise<SourceObservation[]>
+  /** The country that archive covers, used to check whether it is needed at all. */
+  historyCountry?: string
 }

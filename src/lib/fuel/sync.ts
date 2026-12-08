@@ -23,7 +23,7 @@
  */
 
 import type { ProviderRun, SourceObservation } from './types.js'
-import type { Provider } from './providers/types.js'
+import type { Provider, ProviderContext } from './providers/types.js'
 import type { FuelStore, UsdConverter } from './store/types.js'
 import { enabledProviders, providersForCountry } from './providers/index.js'
 import { collectNewest } from '../rate-source.js'
@@ -189,6 +189,45 @@ export function runSync(options: SyncOptions): Promise<SyncOutcome> {
   return inFlight
 }
 
+/**
+ * Fill a young store's history from a provider's own archive.
+ *
+ * A price that changes once a month leaves a 90 day chart empty for weeks, and a store
+ * created today has nothing behind it at all. Where a provider publishes its past
+ * notifications, that history is real data with real effective dates, so it can be
+ * drawn as long as it is written as history: never current, never carrying a USD figure
+ * computed with a rate from another year, and skipped where the date is already stored.
+ *
+ * It runs only when the stored series is thin, so the archive is fetched once and not
+ * on every sweep.
+ */
+const BACKFILL_DAYS = 120
+const BACKFILL_MIN_POINTS = 6
+
+async function backfillHistory(
+  providers: Provider[],
+  store: FuelStore,
+  ctx: ProviderContext,
+  only?: string,
+): Promise<number> {
+  let inserted = 0
+  for (const provider of providers) {
+    if (!provider.fetchHistory || !provider.historyCountry) continue
+    if (only && provider.historyCountry !== only) continue
+    try {
+      const stored = await store.history(provider.historyCountry, undefined, 400)
+      const dates = new Set(stored.map((row) => row.effectiveDate).filter(Boolean))
+      if (dates.size >= BACKFILL_MIN_POINTS) continue
+      const points = await provider.fetchHistory(ctx, { days: BACKFILL_DAYS })
+      inserted += (await store.seedHistory(provider.meta.id, points)).inserted
+    } catch {
+      // An archive that cannot be read is not a failed sweep: today's prices are
+      // already written, and the next sweep can try again.
+    }
+  }
+  return inserted
+}
+
 async function execute(options: SyncOptions): Promise<SyncOutcome> {
   const now = options.now ?? Date.now()
   const store = options.store
@@ -281,6 +320,8 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
       outcome.refreshed += unchanged
       outcome.unchanged += unchanged
     }
+
+    await backfillHistory(due, store, { now, today: new Date(now).toISOString().slice(0, 10), getJson }, country)
 
     await store.setLastSync(new Date().toISOString()).catch(() => undefined)
   } finally {
