@@ -280,6 +280,55 @@ Still to do, and only the account owner can do it:
 3. **Rotate the database password** if you ever want to connect with `psql`: it was
    generated during provisioning and is not stored in this repository.
 
+### The three manual steps, click by click
+
+**First: make one token yourself.** Vercel stores `FUEL_SYNC_TOKEN` as a *sensitive*
+variable, which means it can never be read back, by the dashboard or by anything else.
+That is the point of it, and it also means a fresh token is easier than recovering the
+old one. In a terminal:
+
+    openssl rand -hex 32        # macOS, Linux, Git Bash on Windows
+    # PowerShell:
+    $b = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ($b | ForEach-Object { $_.ToString('x2') }) -join ''
+
+Keep the 64 character result somewhere safe for the next few minutes. It is used in
+three places and nowhere else.
+
+**1. Vercel.** Project → Settings → Environment Variables → `FUEL_SYNC_TOKEN` → edit →
+paste → Save for production, preview and development. Then Deployments → newest → ⋯ →
+Redeploy, because a changed variable only reaches a new deployment.
+
+**2. Cloudflare, without a terminal.** Sign in to `dash.cloudflare.com` (free, no card) →
+Workers & Pages → Create → Worker → name `ratenova-fuel-cron` → Deploy → Edit code →
+delete the sample → paste `ops/fuel-cron/worker.js` → Deploy. Then Settings → Variables
+and Secrets → add a **secret** named `FUEL_SYNC_TOKEN` with the token, and (optional)
+a plain variable `SYNC_URL` = `https://ratenova.vercel.app/api/v1/fuel-prices/sync`.
+Then Settings → Trigger Events → Cron Triggers → Add → `*/15 * * * *`.
+
+Open the Worker's `workers.dev` URL once: it runs a sweep and answers JSON. A body with
+`"ok": true` means the token matches. Then, to stop anyone else using that URL, add a
+second secret `CRON_TOKEN` with any other random string; after that the manual trigger
+needs an `x-cron-token` header and the cron still runs by itself.
+
+With `wrangler` instead: `cd ops/fuel-cron`, `npx wrangler login`,
+`npx wrangler secret put FUEL_SYNC_TOKEN`, `npx wrangler deploy`, `npx wrangler tail`.
+
+**3. GitHub.** Repository → Settings → Secrets and variables → Actions → New repository
+secret → name `FUEL_SYNC_TOKEN`, value the same token → Add secret. Test it from the
+Actions tab: "Fuel price sweep" → Run workflow. The job posts to the sync endpoint and
+prints the HTTP status; `HTTP 200` is success.
+
+**Rotating the database password** (Supabase dashboard → project `ratenova-fuel` →
+Project Settings → Database → Reset database password). The site does not use that
+password: the functions talk to PostgREST with the service role key. Resetting it
+changes only what `psql` and other direct connections use, so nothing on the site needs
+redeploying afterwards.
+
+**When something is wrong**, the endpoint says which part: `503` means
+`FUEL_SYNC_TOKEN` is not set on the deployment, `401` means the caller's token is not
+the one the deployment expects (the two were updated at different times), and `200` with
+`"ran": false` means the sweep had nothing due, which is normal between intervals.
+
 Nobody needs to run any SQL by hand: the tables are already there. If the project is ever
 paused for a week of inactivity, the cron wakes it; if it is deleted, the site falls back
 to the in-memory store and says so on the page.

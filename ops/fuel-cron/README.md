@@ -23,14 +23,26 @@ the request allowance.
 
 ## Setting it up
 
+Without a terminal, in the dashboard: Workers & Pages → Create → Worker → paste
+`worker.js` → Deploy → Settings → Variables and Secrets → secret `FUEL_SYNC_TOKEN` →
+Settings → Trigger Events → Cron Triggers → `*/15 * * * *`. Open the Worker's URL once
+to run a sweep by hand: `"ok": true` means the token matches.
+
+With a terminal:
+
 1. `npm create cloudflare@latest -- ratenova-fuel-cron` (or add `worker.js` and
    `wrangler.toml` to an existing Worker in the dashboard).
 2. `npx wrangler secret put FUEL_SYNC_TOKEN` and paste the same token that is set in
-   Vercel as `FUEL_SYNC_TOKEN`.
+   Vercel as `FUEL_SYNC_TOKEN`. Vercel keeps that variable write-only, so if it is no
+   longer to hand, make a new one with `openssl rand -hex 32` and update Vercel first.
 3. Optional: `npx wrangler secret put CRON_TOKEN` to guard the manual trigger.
 4. `npx wrangler deploy`.
 5. Check it: `npx wrangler tail`, then wait for the next quarter hour. One JSON line
    per sweep, with each provider's count and any error.
+
+The endpoint answers `503` when the deployment has no `FUEL_SYNC_TOKEN` and `401` when
+the two copies of the token disagree, which is the usual symptom of updating only one
+of them.
 
 ## A second pair of hands
 
