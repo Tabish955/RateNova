@@ -7,11 +7,16 @@ import { RateTable } from '../components/RateTable'
 import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { BRAND, pageTitle } from '../lib/brand'
-import { readPrefs, writePrefs, type Prefs } from '../lib/store'
+import { readLocal, readPrefs, writePrefs, type Prefs } from '../lib/store'
+import { readDisplayCurrency } from '../lib/display-currency'
 
 function initialConversion(params: URLSearchParams, prefs: Prefs): ConversionValue {
-  const from = (params.get('from') ?? prefs.from).toUpperCase()
-  const to = (params.get('to') ?? prefs.to).toUpperCase()
+  // A first visit opens the pair the other way round for most of the world: your own
+  // money first, USD second. Once a pair has been chosen it is the pair, untouched.
+  const firstVisit = readLocal('prefs') === null && !params.get('from') && !params.has('to')
+  const display = firstVisit ? readDisplayCurrency() : null
+  const from = (params.get('from') ?? (display && display !== 'USD' ? display : prefs.from)).toUpperCase()
+  const to = (params.get('to') ?? (display && display !== 'USD' ? 'USD' : prefs.to)).toUpperCase()
   const rawAmount = Number(params.get('amount'))
   const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 1
   return { from, to, amount }

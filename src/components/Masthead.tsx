@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BRAND } from '../lib/brand'
+import { useDisplayCurrency } from '../hooks/display-currency'
 import { useTheme } from '../theme'
 import { Logo } from './Logo'
+import { CurrencyPicker } from './CurrencyPicker'
 import { PALETTE_EVENT } from './CommandPalette'
-import { MoonIcon, SearchIcon, SunIcon } from './icons'
+import { ChevronDown, MoonIcon, SearchIcon, SunIcon } from './icons'
 
 export function Masthead() {
   const { theme, setTheme } = useTheme()
+  const { code: displayCode, choose: chooseDisplay } = useDisplayCurrency()
+  const [pickerOpen, setPickerOpen] = useState(false)
   // The rail condenses once the page has moved. Read on a frame, and only when the
   // answer changes, so a long scroll costs a handful of renders rather than one per
   // event.
@@ -57,6 +61,21 @@ export function Masthead() {
           </NavLink>
         </nav>
 
+        {/* One word, not a menu: the currency every converted figure on the site is
+            shown in. It is a display setting, so it sits with the theme rather than
+            inside any one page, and the full list only opens when asked for. */}
+        <button
+          type="button"
+          className="display-currency"
+          onClick={() => setPickerOpen(true)}
+          aria-haspopup="dialog"
+          aria-label={`Figures are shown in ${displayCode}. Choose another currency`}
+          title={`Figures are shown in ${displayCode}`}
+        >
+          <span className="display-currency-code">{displayCode}</span>
+          <ChevronDown />
+        </button>
+
         <button
           type="button"
           className="search-trigger"
@@ -94,6 +113,17 @@ export function Masthead() {
           </button>
         </div>
       </div>
+
+      <CurrencyPicker
+        open={pickerOpen}
+        title="Show figures in"
+        selected={displayCode}
+        onSelect={(code) => {
+          chooseDisplay(code)
+          setPickerOpen(false)
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </header>
   )
 }

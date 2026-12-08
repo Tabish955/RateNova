@@ -2,9 +2,12 @@ import { Link, useParams } from 'react-router-dom'
 import { FuelFlag } from '../components/fuel/FuelFlag'
 import { PriceHistory } from '../components/fuel/PriceHistory'
 import { StatusPill } from '../components/fuel/StatusPill'
+import { useDisplayCurrency } from '../hooks/display-currency'
 import { useFuelCountry, useFuelStatus } from '../hooks/fuel'
+import { useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { pageTitle } from '../lib/brand'
+import { inDisplayCurrency } from '../lib/display-currency'
 import { DEFINITION_COPY, localPrice, relativeTime, unitText, usdPrice, type CountryFuel } from '../lib/fuel/client'
 
 /**
@@ -43,6 +46,12 @@ export function FuelCountryPage() {
   const live = useFuelStatus(() => country.retry())
   const payload = country.data
   const now = Date.now()
+
+  // The second figure on each card is the reader's own currency. The sheet for that
+  // currency is fetched once for the page and shared across every card.
+  const { code: displayCode } = useDisplayCurrency()
+  const displayRates = useRates(displayCode)
+  const usdPerDisplay = displayRates.snapshot?.rates?.usd ?? null
 
   useDocumentTitle(
     pageTitle(payload ? `Fuel Prices in ${payload.countryName}` : 'Fuel Prices by Country'),
@@ -112,8 +121,13 @@ export function FuelCountryPage() {
                 <span className="fuel-big num">{localPrice(price.price, price.currency)}</span>
                 <span className="fuel-unit">per {unitText(price.unit)}</span>
                 <span className="fuel-usd num">
-                  {usdPrice(price.priceUsd)}
-                  {price.priceUsd === null ? ' (no rate available)' : ' USD'}
+                  {displayCode === price.currency
+                    ? `${usdPrice(price.priceUsd)}${price.priceUsd === null ? '' : ' USD'}`
+                    : (() => {
+                        const converted = inDisplayCurrency(price.priceUsd, usdPerDisplay)
+                        if (converted === null) return 'no exchange rate for this figure'
+                        return `${localPrice(converted, displayCode)}, ${displayCode}`
+                      })()}
                 </span>
               </div>
 
