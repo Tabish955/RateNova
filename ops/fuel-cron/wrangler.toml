@@ -7,6 +7,11 @@
 #   npx wrangler secret put CRON_TOKEN        # optional, guards the manual trigger
 #   npx wrangler deploy
 
+# A Worker created in the Cloudflare dashboard keeps its own configuration there, and
+# the dashboard will offer to write those changes back into this file. For a Worker that
+# is never deployed from a terminal, that offer can be dismissed: the cron trigger and
+# the two secrets live in the dashboard, and this file is only the starting point.
+
 name = "ratenova-fuel-cron"
 main = "worker.js"
 compatibility_date = "2026-11-01"

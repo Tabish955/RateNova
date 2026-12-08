@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BRAND } from '../lib/brand'
 import { useTheme } from '../theme'
@@ -7,9 +8,35 @@ import { MoonIcon, SearchIcon, SunIcon } from './icons'
 
 export function Masthead() {
   const { theme, setTheme } = useTheme()
+  // The rail condenses once the page has moved. Read on a frame, and only when the
+  // answer changes, so a long scroll costs a handful of renders rather than one per
+  // event.
+  const [stuck, setStuck] = useState(false)
+
+  useEffect(() => {
+    let frame = 0
+    // jsdom and the oldest browsers have no animation frame; a timeout is the same
+    // idea at a worse resolution, and nothing depends on which one ran.
+    const schedule = window.requestAnimationFrame ?? ((run: () => void) => window.setTimeout(run, 16))
+    const cancel = window.cancelAnimationFrame ?? ((handle: number) => window.clearTimeout(handle))
+    const read = () => {
+      frame = 0
+      const next = window.scrollY > 6
+      setStuck((previous) => (previous === next ? previous : next))
+    }
+    const onScroll = () => {
+      if (!frame) frame = schedule(read)
+    }
+    read()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancel(frame)
+    }
+  }, [])
 
   return (
-    <header className="masthead">
+    <header className="masthead" data-stuck={stuck ? 'true' : undefined}>
       <div className="shell masthead-inner">
         <NavLink to="/" className="brand" aria-label={`${BRAND.name}, home`}>
           <Logo size={30} />

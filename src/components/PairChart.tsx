@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useHistory } from '../hooks/data'
 import { formatDateShort, formatPercent, formatRate } from '../lib/format'
 import { RANGES, type RangeKey } from '../lib/store'
@@ -109,6 +109,41 @@ export function PairChart({ from, to }: Props) {
     setHover(index)
   }
 
+  /**
+   * The same scrub the pointer gives, for a keyboard: arrows walk one day at a time,
+   * Home and End jump to the ends of the range, Escape puts the ruler away. The
+   * tooltip is the pointer's; a reader hears the same value through a live region.
+   */
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!model || points.length < 2) return
+    const last = points.length - 1
+    const move = (index: number) => {
+      event.preventDefault()
+      setHover(Math.min(last, Math.max(0, index)))
+    }
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        move((hover ?? -1) + 1)
+        break
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        move(hover == null ? last : hover - 1)
+        break
+      case 'Home':
+        move(0)
+        break
+      case 'End':
+        move(last)
+        break
+      case 'Escape':
+        setHover(null)
+        break
+      default:
+        break
+    }
+  }
+
   const summary =
     model && history.status === 'ready'
       ? `${from} to ${to} moved ${formatPercent(model.change)} over ${RANGES[range].label}, from ${formatRate(
@@ -196,8 +231,12 @@ export function PairChart({ from, to }: Props) {
             ref={plotRef}
             onPointerMove={handlePointer}
             onPointerLeave={() => setHover(null)}
+            onKeyDown={handleKeyDown}
+            onFocus={() => setHover((current) => current ?? points.length - 1)}
+            onBlur={() => setHover(null)}
+            tabIndex={0}
             role="img"
-            aria-label={summary}
+            aria-label={`${summary} Focus the chart and use the left and right arrow keys to read it day by day.`}
           >
             <svg className="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <defs>
@@ -222,6 +261,12 @@ export function PairChart({ from, to }: Props) {
               style={{ left: `${model.lastCoord.x}%`, top: `${model.lastCoord.y}%` }}
               aria-hidden="true"
             />
+
+            {hovered && (
+              <span className="visually-hidden" aria-live="polite">
+                {formatRate(hovered.rate)} on {formatDateShort(hovered.date)}
+              </span>
+            )}
 
             {hoveredCoord && (
               <>
