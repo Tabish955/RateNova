@@ -23,10 +23,16 @@ the request allowance.
 
 ## Setting it up
 
-Without a terminal, in the dashboard: Workers & Pages → Create → Worker → paste
-`worker.js` → Deploy → Settings → Variables and Secrets → secret `FUEL_SYNC_TOKEN` →
-Settings → Trigger Events → Cron Triggers → `*/15 * * * *`. Open the Worker's URL once
-to run a sweep by hand: `"ok": true` means the token matches.
+Without a terminal, in the dashboard: Workers & Pages → **Create** → **Start with
+Hello World!** → name it → **Deploy** → **Edit code** → select the sample and replace it
+with `worker.js` → **Deploy**. Then Settings → Variables and Secrets → secret
+`FUEL_SYNC_TOKEN`, and Settings → Trigger Events → Cron Triggers → `*/15 * * * *`. Open
+the Worker's URL once to run a sweep by hand: `"ok": true` means the token matches.
+
+Do **not** use Create → *Upload your static files*. That box publishes pre-built static
+assets and rejects any JavaScript file with "This uploader does not yet support projects
+that require a build process"; it is the wrong door for a Worker, and nothing needs
+uploading at all — this is one file, pasted.
 
 With a terminal:
 

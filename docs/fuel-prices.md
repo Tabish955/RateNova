@@ -304,8 +304,11 @@ paste → Save for production, preview and development. Then Deployments → new
 Redeploy, because a changed variable only reaches a new deployment.
 
 **2. Cloudflare, without a terminal.** Sign in to `dash.cloudflare.com` (free, no card) →
-Workers & Pages → Create → Worker → name `ratenova-fuel-cron` → Deploy → Edit code →
-delete the sample → paste `ops/fuel-cron/worker.js` → Deploy. Then Settings → Variables
+Workers & Pages → Create → **Start with Hello World!** → name `ratenova-fuel-cron` →
+Deploy → **Edit code** → delete the sample → paste `ops/fuel-cron/worker.js` → Deploy.
+Not *Upload your static files*: that box is for pre-built static assets and refuses a
+JavaScript file as "a project that requires a build process". A Worker is pasted, never
+uploaded. Then Settings → Variables
 and Secrets → add a **secret** named `FUEL_SYNC_TOKEN` with the token, and (optional)
 a plain variable `SYNC_URL` = `https://ratenova.vercel.app/api/v1/fuel-prices/sync`.
 Then Settings → Trigger Events → Cron Triggers → Add → `*/15 * * * *`.
