@@ -52,7 +52,7 @@ import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
  * holds expires on its own if the platform freezes the instance mid-flight, and the next
  * requester or the cron picks up whatever it did not finish.
  */
-export const LIST_GRACE_MS = 600
+export const LIST_GRACE_MS = 250
 const DETAIL_GRACE_MS = 2_500
 const EMPTY_GRACE_MS = 4_000
 
@@ -128,10 +128,18 @@ export async function withFreshData(store, { country, force = false, grace = DET
   }
 }
 
+/**
+ * Whether the store has anything in it, asked as cheaply as it can be answered.
+ *
+ * This used to read every current row just to count them, which on a list request meant a
+ * full table read before the platform had decided whether to sweep. The version counter is
+ * bumped by the first write, so one small query answers the same question.
+ */
 async function hasRows(store) {
   try {
-    const rows = await store.current()
-    return rows.length > 0
+    if ((await store.version()) > 0) return true
+    const meta = await store.meta()
+    return Boolean(meta?.lastSyncAt)
   } catch {
     return false
   }
