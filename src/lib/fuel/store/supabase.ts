@@ -36,6 +36,39 @@ function readConfig(env: Record<string, string | undefined>): Config | null {
 
 type Row = Record<string, unknown>
 
+/**
+ * The columns a read needs, named rather than `select=*`.
+ *
+ * `select=*` returned every column of every current row — the evidence blob, the audit
+ * stamps, the ids — and on 685 rows that is a few hundred kilobytes to transfer and parse
+ * before a single price can render. This is exactly what `toRecord` reads, so the answer
+ * is the same and the request is smaller.
+ */
+const READ_COLUMNS = [
+  'country',
+  'country_name',
+  'fuel',
+  'grade',
+  'price',
+  'currency',
+  'unit',
+  'price_per_litre',
+  'definition',
+  'source',
+  'source_url',
+  'observed_at',
+  'effective_date',
+  'retrieved_at',
+  'official',
+  'price_usd',
+  'usd_rate',
+  'usd_rate_date',
+  'usd_rate_at',
+  'verified_at',
+  'status',
+  'confidence',
+].join(',')
+
 function toRecord(row: Row): FuelPriceRecord {
   return {
     country: String(row.country),
@@ -158,7 +191,7 @@ export function createSupabaseStore(env: Record<string, string | undefined> = re
     async current(country) {
       const filter = country ? `&country=eq.${encodeURIComponent(country.toUpperCase())}` : ''
       const rows = await request<Row[]>(
-        `${ROWS}?select=*&is_current=is.true${filter}&order=country.asc,fuel.asc&limit=${PAGE}`,
+        `${ROWS}?select=${READ_COLUMNS}&is_current=is.true${filter}&order=country.asc,fuel.asc&limit=${PAGE}`,
       )
       return (rows ?? []).map(toRecord)
     },
