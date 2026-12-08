@@ -399,6 +399,47 @@ html {
   height: 14px;
 }
 
+/* The display currency: one code and a caret, the same weight as the search trigger
+   beside it. No pill, no fill — it is a setting, not a badge. */
+.display-currency {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+}
+
+.display-currency:hover {
+  border-color: var(--accent);
+}
+
+.display-currency svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-soft);
+}
+
+.display-currency:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The rail is tighter than the page; below this width the theme icons already give way,
+   so the code keeps its room and the caret does not wrap. */
+@media (max-width: 720px) {
+  .display-currency {
+    padding: 0 4px 0 8px;
+    font-size: 0.72rem;
+  }
+}
+
 .search-trigger-key {
   padding: 1px 4px;
   border: 1px solid var(--rule);

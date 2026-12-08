@@ -5,11 +5,14 @@ import { useCurrencies, useRates } from '../hooks/data'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { formatDateLong } from '../lib/format'
 import { readPrefs, writePrefs, type Prefs } from '../lib/store'
+import { readDisplayCurrency } from '../lib/display-currency'
 import { pageTitle } from '../lib/brand'
 
 export function RatesPage() {
   const [params, setParams] = useSearchParams()
-  const base = (params.get('base') ?? 'USD').toUpperCase()
+  // A link with no `?base=` opens on the reader's own currency rather than on USD:
+  // the sheet is the one page where the base is the whole question.
+  const base = (params.get('base') ?? readDisplayCurrency()).toUpperCase()
   const rates = useRates(base)
   const currenciesState = useCurrencies()
   const [prefs, setPrefs] = useState<Prefs>(() => readPrefs())

@@ -110,6 +110,12 @@ requests a minute per client.
 | `GET /api/v1/fuel-prices/status` | Store, version, coverage counts, provider ledger. `?since=<version>&wait=10` long-polls |
 | `POST /api/v1/fuel-prices/sync` | Protected: runs a sweep. `Authorization: Bearer $FUEL_SYNC_TOKEN` |
 
+`/api/v1/fuel-prices/countries?sitemap=1` answers the same rows as XML, and `vercel.json`
+rewrites `/sitemap.xml` onto it. A sitemap is a country index for a crawler, so it shares
+the country-index function: the Hobby plan allows **twelve serverless functions per
+deployment**, and every file under `api/` is one. A new endpoint means folding it into an
+existing handler, not adding a file.
+
 The sync endpoint returns **503 when no token is configured** rather than falling open.
 
 Every response carries `meta.generatedAt`, the store description and whether the data is

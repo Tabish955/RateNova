@@ -6,8 +6,8 @@
 # ratenova
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
-[![Tests](https://img.shields.io/badge/tests-238%20passing-0c5c46?style=flat-square)](#run-it)
-[![Bundle](https://img.shields.io/badge/bundle-128%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
+[![Tests](https://img.shields.io/badge/tests-249%20passing-0c5c46?style=flat-square)](#run-it)
+[![Bundle](https://img.shields.io/badge/bundle-130%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
 [![No accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy)
 
@@ -18,6 +18,7 @@ Every number carries the date it belongs to, the file it came from, and the coun
 - **Convert** anything to anything with a two-way desk, amount steppers, a command palette (`⌘K`), and a printable slip.
 - **Chart** the pair over 7 or 30 days with a written readout and a strip of daily moves.
 - **Prices** for 180 monitored countries, one row per country, each showing the fuels it publishes, the date the price took effect, and whether it is official, corroborated, single-source or disputed.
+- **You** choose the currency figures are shown in — guessed from your locale once, then yours to change for good — so a fuel price arrives in your money, not in someone else's.
 - **Method** stated in full: where each figure comes from, what it is not, and the licences the sources are used under.
 
 Two-way converter, pair chart with a written readout, a sortable rate sheet you can download, and a page that states the method and its limits.
@@ -65,7 +66,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 238 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
+npm test           # 249 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 ```
 
 `npm run dev` serves the five functions in `api/` — `insights`, `clock`, `rates`, `rate` and `watch` — through a small Vite middleware, so all of them can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.

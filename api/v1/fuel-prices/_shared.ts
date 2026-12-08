@@ -68,7 +68,7 @@ const EMPTY_GRACE_MS = 4_000
  */
 const CACHE = {
   /** The list, the country index and one country: the same minute as the sweep. */
-  list: 'public, max-age=0, s-maxage=60, stale-while-revalidate=600',
+  list: 'public, max-age=0, s-maxage=300, stale-while-revalidate=900',
   /** Recorded prices only change when a price does, so they can sit longer. */
   history: 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
   /** The catalogue of fuel types changes when the code does, not when a price does. */
