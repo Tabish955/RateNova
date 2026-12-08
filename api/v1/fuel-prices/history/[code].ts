@@ -13,7 +13,7 @@ import { isFuelKey, fuelName } from '../../../../src/lib/fuel/fuels.js'
 import { countryName } from '../../../../src/lib/fuel/countries.js'
 
 export default async function handler(req, res) {
-  openJson(res)
+  openJson(res, 'history')
   if (!guard(req, res)) return
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ ok: false, error: 'Use GET.' })

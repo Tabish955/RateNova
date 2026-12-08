@@ -12,7 +12,7 @@ import { fuelTypes } from '../../../src/lib/fuel/query.js'
 import { PROVIDER_META } from '../../../src/lib/fuel/providers/index.js'
 
 export default async function handler(req, res) {
-  openJson(res)
+  openJson(res, 'catalogue')
   if (!guard(req, res)) return
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ ok: false, error: 'Use GET.' })

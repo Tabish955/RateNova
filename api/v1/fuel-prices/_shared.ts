@@ -17,6 +17,7 @@ import '../../../src/lib/rate-source.js'
 import '../../../src/lib/fuel/fuels.js'
 import '../../../src/lib/fuel/units.js'
 import '../../../src/lib/fuel/countries.js'
+import '../../../src/lib/fuel/flag-files.js'
 import '../../../src/lib/fuel/verify.js'
 import '../../../src/lib/fuel/query.js'
 import '../../../src/lib/fuel/sync.js'
@@ -36,12 +37,32 @@ import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
 /** A sync started by a request never holds the response longer than this. */
 const REFRESH_BUDGET_MS = 4_000
 
-export function openJson(res) {
+/**
+ * How long a copy of an answer may sit on the CDN.
+ *
+ * Fuel prices change a few times a month, and a national price list is the same
+ * document for everybody. Without this, every visitor is a function invocation and a
+ * read of the store; with it, ten thousand people arriving together cost the origin
+ * one read per minute and the live long poll still tells open pages the moment a
+ * price actually moves. The windows are short enough that a new notification appears
+ * while the visitor who asked is still on the page, and long enough to matter.
+ */
+const CACHE = {
+  /** The list, the country index and one country: the same minute as the sweep. */
+  list: 'public, max-age=0, s-maxage=60, stale-while-revalidate=600',
+  /** Recorded prices only change when a price does, so they can sit longer. */
+  history: 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
+  /** The catalogue of fuel types changes when the code does, not when a price does. */
+  catalogue: 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800',
+}
+
+export function openJson(res, cache) {
   beginJson(res)
   // Public read-only JSON: other people's pages may quote it, and nothing here is
   // personal, so the browser is allowed to read it from anywhere.
   res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Cache-Control', 'no-store, max-age=0')
+  // `status` long-polls and `sync` writes, so both stay uncacheable by omission.
+  res.setHeader('Cache-Control', cache ? CACHE[cache] : 'no-store, max-age=0')
 }
 
 /** True when a provider should be asked now, without asking the sync engine. */

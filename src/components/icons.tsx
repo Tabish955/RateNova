@@ -19,6 +19,25 @@ function base(props: SVGProps<SVGSVGElement>) {
   }
 }
 
+/** Light: a sun with eight rays, the same 1.5px stroke as the rest. */
+export function SunIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="8" cy="8" r="2.9" />
+      <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3.05 3.05l1.06 1.06M11.89 11.89l1.06 1.06M12.95 3.05l-1.06 1.06M4.11 11.89l-1.06 1.06" />
+    </svg>
+  )
+}
+
+/** Dark: a crescent, cut by an arc rather than a filled shape. */
+export function MoonIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12.4 9.9A5.3 5.3 0 0 1 6.1 3.6 5.3 5.3 0 1 0 12.4 9.9z" />
+    </svg>
+  )
+}
+
 export function ChevronDown(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base(props)}>

@@ -21,7 +21,7 @@ function exchangeFor(prices) {
 }
 
 export default async function handler(req, res) {
-  openJson(res)
+  openJson(res, 'list')
   if (!guard(req, res)) return
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ ok: false, error: 'Use GET.' })

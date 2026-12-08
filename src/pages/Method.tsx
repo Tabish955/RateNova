@@ -143,6 +143,47 @@ export function MethodPage() {
         </div>
       </section>
 
+      <section className="section prose-grid" id="fuel-credits">
+        <h2>Fuel data credits</h2>
+        <div>
+          <p>
+            Fuel prices are republished from open data sets that require attribution, and this is where that
+            attribution lives. The fuel pages themselves carry the figures and the evidence behind them, not a list of
+            upstream services.
+          </p>
+          <ul className="prose-list">
+            <li>
+              <a className="text-link" href="https://openvan.camp" target="_blank" rel="noreferrer noopener">
+                OpenVan.camp open fuel price API
+              </a>{' '}
+              (CC BY 4.0): international coverage.
+            </li>
+            <li>
+              <a className="text-link" href="https://oilprices.pk/fuel-price-api-pakistan" target="_blank" rel="noreferrer noopener">
+                OilPrices.pk fuel price API
+              </a>{' '}
+              (CC BY 4.0): Pakistan, transcribed from OGRA notifications.
+            </li>
+            <li>
+              <a className="text-link" href="https://autoones.com/fuel-prices-api" target="_blank" rel="noreferrer noopener">
+                AutoOnes fuel prices API
+              </a>{' '}
+              (free to use): Pakistan, corroboration only, never averaged with another source.
+            </li>
+            <li>
+              <a className="text-link" href="https://www.ogra.org.pk/price-publications" target="_blank" rel="noreferrer noopener">
+                OGRA price publications
+              </a>
+              : the authority of record for Pakistan. Linked, never parsed.
+            </li>
+          </ul>
+          <p>
+            Each figure keeps the licence of the source it came from, and every API response names that source in its
+            own fields, so a reader who needs the provenance can still get it programmatically.
+          </p>
+        </div>
+      </section>
+
       <section className="section prose-grid">
         <h2>Credits</h2>
         <div>

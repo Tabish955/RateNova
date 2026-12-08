@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  fetchCountries,
   fetchCountry,
   fetchPrices,
   fetchStatus,
   type CountryPayload,
+  type CountryRow,
   type FuelFilters,
   type FuelRow,
   type StatusPayload,
@@ -63,6 +65,66 @@ export function useFuelPrices(filters: FuelFilters) {
   }, [key, nonce])
 
   // Clear the flash after a few seconds so the highlight means "just now".
+  useEffect(() => {
+    if (!changed.size) return
+    const timer = setTimeout(() => setChanged(new Map()), 6000)
+    return () => clearTimeout(timer)
+  }, [changed])
+
+  const retry = useCallback(() => setNonce((value) => value + 1), [])
+  return { ...state, changed, retry }
+}
+
+/**
+ * The grouped list: one row per country, fetched once.
+ *
+ * Filtering happens in the browser because the whole answer is a couple of hundred
+ * rows that never change shape: a keystroke in the search box must not cost a
+ * function invocation, and a list that answers instantly is also a list that survives
+ * a crowd. `changed` holds the country codes whose prices moved since the previous
+ * answer, so the row that changed is the row that is marked.
+ */
+export function useFuelCountries() {
+  const [state, setState] = useState<State<CountryRow[]>>({ data: null, status: 'loading', error: null })
+  const [changed, setChanged] = useState<Map<string, number>>(new Map())
+  const previous = useRef<Map<string, string>>(new Map())
+  const [nonce, setNonce] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let alive = true
+    setState((current) => ({ ...current, status: current.data ? current.status : 'loading' }))
+
+    fetchCountries(controller.signal)
+      .then((rows) => {
+        if (!alive) return
+        const next = new Map<string, string>()
+        const flashed = new Map<string, number>()
+        for (const row of rows) {
+          const signature = row.headline.map((price) => `${price.fuel}=${price.price}`).join('|')
+          next.set(row.code, signature)
+          const before = previous.current.get(row.code)
+          if (before !== undefined && before !== signature) flashed.set(row.code, Date.now())
+        }
+        previous.current = next
+        if (flashed.size) setChanged(flashed)
+        setState({ data: rows, status: 'ready', error: null })
+      })
+      .catch((error: unknown) => {
+        if (!alive || controller.signal.aborted) return
+        setState((current) => ({
+          data: current.data,
+          status: current.data ? 'ready' : 'error',
+          error: error instanceof Error ? error.message : 'The country list was unavailable.',
+        }))
+      })
+
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [nonce])
+
   useEffect(() => {
     if (!changed.size) return
     const timer = setTimeout(() => setChanged(new Map()), 6000)

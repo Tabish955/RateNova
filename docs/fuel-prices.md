@@ -19,8 +19,17 @@ provider's own grade label is kept verbatim beside the category ("Motor Spirit
 (Petrol)", "gasoline_regular"), because a category is our word and the label is theirs.
 
 Each price carries the local currency figure, a USD equivalent, the unit the source
-uses, the date it took effect, when we last checked it, the source, and a status saying
-how much evidence stands behind it.
+uses, the date it took effect and a status saying how much evidence stands behind it.
+
+The list shows **one row per country**, with that country's own flag and up to four of its
+grades on the row; anything beyond four is on the country page, where every grade,
+its change against the previous price and its history live. A flat list of prices would
+repeat Pakistan once per grade and make a visitor scan five rows for one diesel figure.
+
+Upstream services are not named in the fuel interface. The figures, the units, the dates
+and the evidence stay; the attribution that the open data licences require lives on the
+[method page](/method) (Fuel data credits) and in every API response, which keeps the
+licence satisfied without turning the page into a list of providers.
 
 ## The statuses
 
@@ -149,9 +158,22 @@ Source latency and our latency are separate claims: the page shows the effective
 (the government's timing), the observation time where the provider gives one, and when we
 last checked. Nothing says "live" about a price that changes once a day.
 
+## History
+
+The country page draws each fuel's own recorded prices over a chosen window: 30 days,
+90 days, or everything on record. The window is measured from today, not from the newest
+point, so a price that has not moved in a year does not look busy because the axis
+stretches. A window with fewer than two changes is stated as such ("only one price in the
+last 30 days") rather than drawn as a line or padded with interpolation. Points are the
+dates a price took effect, joined by straight segments; the table underneath lists them.
+
+History is only as deep as the store behind it. With Supabase configured, every change is
+kept as a superseded row, so the window fills in from the first day the sweep ran. On the
+in-memory store there is no history to draw, and the page says so.
+
 ## Live updates
 
-The page long-polls `/api/v1/fuel-prices/status?since=<version>&wait=9`. The version moves
+The page long-polls `/api/v1/fuel-prices/status?since=<version>&wait=8`. The version moves
 only when a stored price actually changed, so a re-read that confirms the same figure
 does not wake anyone up. When it moves, the page refetches and flashes only the cells
 that changed. No websocket, because the data changes a few times a day.
@@ -166,6 +188,39 @@ Units are the source's own. A US gallon price stays a gallon price and carries a
 per-litre figure beside it (divide by 3.785411784). LPG and CNG per kilogram or cubic
 metre get no litre figure at all, because the conversion needs a density we do not have.
 
+## Load, caching, and ten thousand visitors at once
+
+The question this answers: what happens when a link is shared and 10,000 people open the
+site in the same minute, and does any of it exhaust the providers, the functions or the
+database.
+
+Four layers, each with a job:
+
+1. **The CDN holds the answers.** `/api/rates`, `/api/rate` and the fuel read endpoints
+   are sent with `s-maxage` (120 s for rates, 60 s for fuel lists, 300 s for history,
+   24 h for the fuel catalogue) plus `stale-while-revalidate`, so a crowd is answered by
+   the edge, not by a function. Vercel's CDN collapses concurrent identical requests, so
+   a thousand people asking at once cost one origin read.
+2. **One upstream round per minute per instance.** `collectNewest` is shared inside the
+   function: the first request asks the mirrors, everyone else within the minute waits on
+   the same promise, and `checkedAt` reports when the mirrors were actually read rather
+   than when the response was written. `?fresh=1` bypasses both layers and is marked
+   uncacheable.
+3. **The store is read once per cached answer.** Supabase's free tier has no request
+   quota, but the point is to not ask it a thousand times for the same row.
+4. **Providers are asked by the scheduler, not by visitors.** The 15-minute Worker (or
+   the 6-hourly GitHub Action) does the sweeping; a visitor-triggered sweep happens only
+   when a provider is genuinely overdue and is capped at 4 seconds.
+
+The live channel stays uncached on purpose: `/api/v1/fuel-prices/status` and `/api/watch`
+are `no-store`, because a long poll that is cached is not a long poll. Their cost is one
+concurrent invocation per open page, which is bounded by Vercel's concurrency limit, not
+by the number of visitors who have ever loaded the page.
+
+What this does not do: it does not make an infinite crowd free. It makes the common case
+(one daily number, one country list, a hundred thousand readers) cost the origin a
+handful of reads per minute. The honest ceiling is stated under Limits.
+
 ## Free tiers, as of 23 November 2026
 
 | Service | Allowance | What this uses |
@@ -178,15 +233,45 @@ metre get no litre figure at all, because the conversion needs a density we do n
 No card is required for any of them. Nothing here claims to be free forever: these are
 today's published allowances and they change.
 
-## Setup still to do
+Is the free database enough? Yes, with room to spare. The table keeps one current row per
+provider, country and fuel, plus a superseded row per change. Even a pessimistic year —
+170 countries, five fuels each, a change every day, kept for 90 days — is about 76,500
+history rows at roughly 150 to 250 bytes, so 11 to 19 MB against the 500 MB allowance.
+Reads are unlimited on the free plan, so the traffic pattern does not matter to the
+quota; the constraint that does matter is the 5 GB egress and the pause after a week of
+inactivity, which the sweep schedule prevents. The numbers were checked on 23 November
+2026 and are Supabase's published limits, not a promise.
 
-1. Create a free Supabase project, run `sql/fuel-prices.sql` in the SQL editor, and set
-   `FUEL_SUPABASE_URL` and `FUEL_SUPABASE_KEY` (service role) in Vercel. Without them the
-   site runs on an in-memory store that forgets everything on restart, and says so.
-2. Set `FUEL_SYNC_TOKEN` in Vercel (`openssl rand -hex 32`). Until then the sync endpoint
-   answers 503 and the page depends on visitor-triggered sweeps only.
-3. Deploy `ops/fuel-cron` and set the same token as a Worker secret.
-4. Optional: add `FUEL_SYNC_TOKEN` as a repository secret for the GitHub fallback.
+## Setup: what is done, and what is left
+
+Done on 23 November 2026, from this repository:
+
+1. **Supabase free project created** for this feature: `ratenova-fuel`, project ref
+   `fqobirkccdwczogeamvj`, region `ap-south-1` (Mumbai), free plan. It is a dedicated
+   project, not a table inside somebody else's database.
+2. **Schema applied** from `sql/fuel-prices.sql` (four tables, four partial indexes, RLS
+   enabled with no policies). Verified: `fuel_prices` 25 columns, `fuel_source_runs`,
+   `fuel_sync_locks`, `fuel_meta` present.
+3. **Vercel environment variables set** on the project, for production, preview and
+   development: `FUEL_SUPABASE_URL` (plain) and `FUEL_SUPABASE_KEY` (the service role key,
+   stored as a sensitive variable), so the deployed functions read and write Postgres.
+4. **`FUEL_SYNC_TOKEN` set** in Vercel as a sensitive variable, so `POST
+   /api/v1/fuel-prices/sync` is open to the scheduler and to nobody else.
+
+Still to do, and only the account owner can do it:
+
+1. **Deploy the Cloudflare Worker** in `ops/fuel-cron` with the same token as a Worker
+   secret. Until then the data moves on visitor-triggered sweeps and, if you add the
+   GitHub secret, on the 6-hourly Action.
+2. **Add the repository secret** `FUEL_SYNC_TOKEN` (Settings → Secrets → Actions) so the
+   fallback workflow in `.github/workflows/fuel-sync.yml` can post a sweep. The token that
+   was generated for this is the one already in Vercel; copy it from there.
+3. **Rotate the database password** if you ever want to connect with `psql`: it was
+   generated during provisioning and is not stored in this repository.
+
+Nobody needs to run any SQL by hand: the tables are already there. If the project is ever
+paused for a week of inactivity, the cron wakes it; if it is deleted, the site falls back
+to the in-memory store and says so on the page.
 
 Verified data path: on 8 December 2026 the cycle ran end to end against live providers
 during development and produced petrol 315, HSD 341, SKO 260 and LPG 294.08 for Pakistan
@@ -204,10 +289,13 @@ for effective date 2026-12-08, matching the OGRA notification.
   observation and cannot be compared with a notification.
 - The dataset is not a fuel-price index: no volumes, no taxes, no subsidies broken out.
 - With no database configured, the memory store is per-instance and is labelled as such.
-- The long poll holds a function invocation open for up to 12 seconds. On the hobby plan's
-  concurrency that is fine for this traffic; it would not be fine for thousands of
-  simultaneous visitors, which is the point at which a paid function plan or a hosted
-  realtime channel would be the honest next step.
+- The long poll holds a function invocation open for up to 8 seconds, and every open page
+  holds one. Cached reads scale with the CDN; open long polls scale with the plan's
+  concurrency. A hundred simultaneous readers is fine on Hobby; a hundred thousand is the
+  point at which a paid function plan or a hosted realtime channel is the honest next step.
+- Cached answers are up to a minute old (two for rates). That is a deliberate trade
+  against a crowd, and it is why the live channel exists: an open page still learns about
+  a change within seconds.
 
 ## Tests
 

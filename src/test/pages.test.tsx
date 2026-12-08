@@ -61,12 +61,15 @@ describe('Pages', () => {
     const user = userEvent.setup()
     renderAt('/')
 
-    const group = screen.getByRole('group', { name: 'Theme' })
-    await user.click(within(group).getByRole('button', { name: 'Dark' }))
+    const group = screen.getByRole('group', { name: 'Colour theme' })
+    // An icon button, not a word: the accessible name is still spelled out.
+    await user.click(within(group).getByRole('button', { name: 'Dark theme' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: 'Dark theme' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group.querySelectorAll('svg').length).toBe(2)
+    expect(within(group).queryByText('Dark')).toBeNull()
 
-    await user.click(within(group).getByRole('button', { name: 'Light' }))
+    await user.click(within(group).getByRole('button', { name: 'Light theme' }))
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 

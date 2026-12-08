@@ -3341,3 +3341,114 @@ a:active {
   font-size: 0.78rem;
   line-height: 1.6;
 }
+
+/* Country list, history ranges, icon theme switch */
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  padding: 0;
+}
+
+.theme-btn svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.fuel-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fuel-mini-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.fuel-mini-name {
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+}
+
+.fuel-mini-value {
+  font-weight: 500;
+}
+
+.fuel-mini-unit {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+.fuel-mini-item.is-contested .fuel-mini-value {
+  text-decoration: underline dotted var(--ink-soft);
+  text-underline-offset: 3px;
+}
+
+.fuel-more {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+.fuel-disputed-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+.fuel-history-range {
+  display: inline-flex;
+  margin-bottom: 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.fuel-range-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}
+
+.fuel-range-btn:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.fuel-range-btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.fuel-history-more {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 900px) {
+  .fuel-countries .fuel-mini {
+    justify-content: flex-end;
+  }
+
+  .fuel-countries .fuel-more,
+  .fuel-countries .fuel-disputed-note {
+    text-align: right;
+  }
+}

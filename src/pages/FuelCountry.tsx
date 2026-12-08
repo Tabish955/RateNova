@@ -1,19 +1,23 @@
 import { Link, useParams } from 'react-router-dom'
-import { CurrencyMark } from '../components/CurrencyMark'
+import { FuelFlag } from '../components/fuel/FuelFlag'
 import { PriceHistory } from '../components/fuel/PriceHistory'
 import { StatusPill } from '../components/fuel/StatusPill'
 import { useFuelCountry, useFuelStatus } from '../hooks/fuel'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { pageTitle } from '../lib/brand'
-import {
-  DEFINITION_COPY,
-  localPrice,
-  relativeTime,
-  sourceMetaOf,
-  unitText,
-  usdPrice,
-  type CountryFuel,
-} from '../lib/fuel/client'
+import { DEFINITION_COPY, localPrice, relativeTime, unitText, usdPrice, type CountryFuel } from '../lib/fuel/client'
+
+/**
+ * What a disputed figure's publisher is, without naming the publisher.
+ *
+ * The two figures are what a reader needs; who produced each one is recorded in the
+ * API response and in the credits, not stamped across the page. The distinction that
+ * survives here is the one that matters when sources disagree: whether the figure is
+ * a government notification or somebody's report of one.
+ */
+function evidenceLabel(index: number, official: boolean): string {
+  return `${official ? 'Official record' : 'Independent report'} ${index + 1}`
+}
 
 function Change({ price }: { price: CountryFuel }) {
   if (!price.previous) return <span className="fuel-change fuel-change--flat">No earlier price on record</span>
@@ -56,7 +60,7 @@ export function FuelCountryPage() {
           ← All countries
         </Link>
         <h1 className="fuel-title">
-          {code ? <CurrencyMark code={code} size="lg" /> : null}
+          {code ? <FuelFlag code={code} size="lg" /> : null}
           <span>{payload?.countryName ?? code}</span>
           <span className="fuel-title-code">{code}</span>
         </h1>
@@ -121,12 +125,8 @@ export function FuelCountryPage() {
                   <dd>{price.effectiveDate ?? 'not stated by the source'}</dd>
                 </div>
                 <div>
-                  <dt>Source</dt>
-                  <dd>
-                    <a className="text-link" href={price.sourceUrl} target="_blank" rel="noreferrer noopener">
-                      {sourceMetaOf(price.source).name}
-                    </a>
-                  </dd>
+                  <dt>Basis</dt>
+                  <dd>{DEFINITION_COPY[price.definition]}</dd>
                 </div>
                 <div>
                   <dt>Checked</dt>
@@ -142,9 +142,9 @@ export function FuelCountryPage() {
                 <div className="fuel-evidence" role="note">
                   <p className="fuel-evidence-title">Sources disagree</p>
                   <ul className="fuel-evidence-list">
-                    {price.evidence.map((entry) => (
+                    {price.evidence.map((entry, index) => (
                       <li key={`${entry.source}-${entry.price}`}>
-                        <span className="fuel-evidence-source">{entry.source}</span>
+                        <span className="fuel-evidence-source">{evidenceLabel(index, entry.official)}</span>
                         <span className="num">
                           {localPrice(entry.price, entry.currency)} per {unitText(entry.unit)}
                         </span>
@@ -168,22 +168,14 @@ export function FuelCountryPage() {
             </article>
           ))}
 
-          <section className="fuel-sources" aria-label="Sources">
-            <h2>Where these figures come from</h2>
-            <ul className="fuel-sources-list">
-              {payload.sources.map((source) => (
-                <li key={source.id}>
-                  <a className="text-link" href={source.home} target="_blank" rel="noreferrer noopener">
-                    {source.name}
-                  </a>
-                  <span className="rate-soft"> · {source.licence}</span>
-                </li>
-              ))}
-            </ul>
+          <section className="fuel-sources" aria-label="About these figures">
+            <h2>About these figures</h2>
             <p className="fuel-note">
               A regulated price is a maximum ex-depot price set by the government: pumps far from a depot may add
               freight. A national average is a survey of what stations charge and will not match any single
-              station. {live.error ? 'Live updates are reconnecting; this page reloads prices on request.' : ''}
+              station. Figures are republished as published, never averaged across publishers, and their credits and
+              licences are listed on the <Link to="/method">method page</Link>.{' '}
+              {live.error ? 'Live updates are reconnecting; this page reloads prices on request.' : ''}
             </p>
           </section>
         </section>

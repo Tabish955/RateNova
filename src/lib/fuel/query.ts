@@ -96,12 +96,35 @@ export async function listPrices(store: FuelStore, options: ListOptions = {}, no
   return { records: filtered.slice(0, limit), total: filtered.length }
 }
 
+export type HeadlinePrice = {
+  fuel: string
+  fuelName: string
+  price: number
+  currency: string
+  unit: string
+  priceUsd: number | null
+  status: VerificationStatus
+  effectiveDate: string | null
+}
+
 export type CountrySummary = {
   code: string
   name: string
   fuels: number
   best: VerificationStatus
   lastVerifiedAt: string
+  /**
+   * Up to four prices in the catalogue's own order, for the one-row-per-country
+   * list. The whole table lives on the country page; this is what a reader needs to
+   * decide whether to open it.
+   */
+  headline: HeadlinePrice[]
+  /** Every fuel key this country publishes, so a fuel filter can match a summary. */
+  fuelKeys: string[]
+  /** Every currency this country publishes in, usually one. */
+  currencies: string[]
+  /** How many of its prices are contested, so the row can say so without the table. */
+  disputed: number
 }
 
 /** One row per country, for the overview cards and the picker. */
@@ -124,16 +147,34 @@ export async function countrySummaries(store: FuelStore, now = Date.now()): Prom
   }
 
   return [...byCountry.entries()]
-    .map(([code, prices]) => ({
-      code,
-      name: prices[0]?.countryName || countryName(code),
-      fuels: prices.length,
-      best: prices.reduce<VerificationStatus>(
-        (best, price) => (rank[price.status] < rank[best] ? price.status : best),
-        'unavailable',
-      ),
-      lastVerifiedAt: prices.reduce((latest, price) => (price.verifiedAt > latest ? price.verifiedAt : latest), ''),
-    }))
+    .map(([code, prices]) => {
+      const ordered = [...prices].sort(
+        (a, b) => fuelOrder(a.fuel) - fuelOrder(b.fuel) || a.fuel.localeCompare(b.fuel),
+      )
+      return {
+        code,
+        name: prices[0]?.countryName || countryName(code),
+        fuels: prices.length,
+        best: prices.reduce<VerificationStatus>(
+          (best, price) => (rank[price.status] < rank[best] ? price.status : best),
+          'unavailable',
+        ),
+        lastVerifiedAt: prices.reduce((latest, price) => (price.verifiedAt > latest ? price.verifiedAt : latest), ''),
+        headline: ordered.slice(0, 4).map((price) => ({
+          fuel: price.fuel,
+          fuelName: price.fuelName,
+          price: price.price,
+          currency: price.currency,
+          unit: price.unit,
+          priceUsd: price.priceUsd,
+          status: price.status,
+          effectiveDate: price.effectiveDate,
+        })),
+        fuelKeys: ordered.map((price) => price.fuel),
+        currencies: [...new Set(prices.map((price) => price.currency))],
+        disputed: prices.filter((price) => price.status === 'disputed').length,
+      }
+    })
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
@@ -145,7 +186,7 @@ export async function countryView(store: FuelStore, code: string, now = Date.now
   // the one place a visitor can ask for them, and it costs one query per fuel.
   const withHistory = []
   for (const record of records) {
-    const rows = await store.history(wanted, record.fuel, 12)
+    const rows = await store.history(wanted, record.fuel, 200)
     const previousRow = rows.find(
       (row) =>
         row.source === record.source.id &&
