@@ -125,12 +125,13 @@ function xlsx(rows: string[][], options: { prefix?: string; shared?: string[] } 
 }
 
 /** A workbook of several named sheets, wired the way Excel wires them. */
-function xlsxWorkbook(sheets: Array<{ name: string; rows: string[][] }>): Uint8Array {
+function xlsxWorkbook(sheets: Array<{ name: string; rows: string[][]; path?: string }>): Uint8Array {
   const files: Array<[string, string]> = []
   const workbookSheets: string[] = []
   const relationships: string[] = []
   sheets.forEach((sheet, index) => {
-    const path = `worksheets/sheet${index + 1}.xml`
+    // Real workbooks often name the part after the sheet, not after its position.
+    const path = sheet.path ?? `worksheets/sheet${index + 1}.xml`
     files.push([`xl/${path}`, sheetXml(sheet.rows, '')])
     workbookSheets.push(`<sheet name="${sheet.name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
     relationships.push(
@@ -359,6 +360,18 @@ describe('reading a spreadsheet', () => {
     expect(rows[0]).toEqual(['Date', '', 'Retail price (91)'])
     // A cell reference of C2 lands in column 3, so the gap stays a gap.
     expect(rows[1]).toEqual(['2026-11-24', '', '325'])
+  })
+
+  it('finds sheets whose parts are named after their contents', async () => {
+    const sheets = await readXlsxSheets(
+      xlsxWorkbook([
+        { name: 'Chart data', rows: [['', '', '197.4']], path: 'worksheets/Chart data.xml' },
+        { name: 'Prices', rows: [['DATE', 'FUEL_TYPE', 'RETAIL_PRICES_AVG']], path: 'worksheets/Prices.xml' },
+      ]),
+    )
+    // `sheet1.xml` is only the default name. A file that names its parts otherwise used to
+    // look like a workbook with one sheet of chart numbers in it.
+    expect(sheets.map((sheet) => sheet.name)).toEqual(['Chart data', 'Prices'])
   })
 
   it('names the sheets it found', async () => {
