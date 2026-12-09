@@ -72,6 +72,7 @@ const FUEL_MODULES = [
   'src/lib/fuel/query.ts',
   'src/lib/fuel/sync.ts',
   'src/lib/fuel/providers/index.ts',
+  'src/lib/fuel/providers/france-prix-carburants.ts',
   'src/lib/fuel/providers/openvan.ts',
   'src/lib/fuel/providers/oilprices-pk.ts',
   'src/lib/fuel/providers/autoones-pk.ts',
