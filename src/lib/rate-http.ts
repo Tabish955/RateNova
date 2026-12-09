@@ -23,6 +23,51 @@ export type ApiResponse = {
   json(body: unknown): void
 }
 
+const JSON_BODY_LIMIT = 1 * 1024 * 1024
+const TEXT_BODY_LIMIT = 8 * 1024 * 1024
+const BINARY_BODY_LIMIT = 8 * 1024 * 1024
+
+/** Read an upstream body with a hard byte ceiling, including when its length is absent. */
+async function readLimitedBody(response: Response, limit: number): Promise<Uint8Array> {
+  const declaredLength = Number(response.headers?.get?.('content-length'))
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new Error(`Upstream response exceeds the ${limit}-byte limit`)
+  }
+
+  const reader = response.body?.getReader()
+  if (!reader) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error(`Upstream response exceeds the ${limit}-byte limit`)
+      }
+      chunks.push(value)
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined)
+    throw error
+  }
+
+  const body = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body
+}
+
+function decodeUtf8(bytes: Uint8Array): string {
+  return new TextDecoder().decode(bytes)
+}
+
 export function firstValue(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? ''
 }
@@ -53,7 +98,9 @@ export function serverGetJson(timeoutMs: number): GetJson {
       cache: 'no-store',
     })
     if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
-    return response.json()
+    // Lightweight test doubles used by callers may not implement a Response stream.
+    if (response.body === undefined) return response.json()
+    return JSON.parse(decodeUtf8(await readLimitedBody(response, JSON_BODY_LIMIT)))
   }
 }
 
@@ -84,7 +131,9 @@ export function serverGetText(timeoutMs: number): (url: string, signal?: AbortSi
       cache: 'no-store',
     })
     if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
-    return response.text()
+    // Lightweight test doubles used by callers may not implement a Response stream.
+    if (response.body === undefined) return response.text()
+    return decodeUtf8(await readLimitedBody(response, TEXT_BODY_LIMIT))
   }
 }
 
@@ -111,7 +160,7 @@ export function serverGetBytes(timeoutMs: number): (url: string, signal?: AbortS
       cache: 'no-store',
     })
     if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
-    return new Uint8Array(await response.arrayBuffer())
+    return readLimitedBody(response, BINARY_BODY_LIMIT)
   }
 }
 

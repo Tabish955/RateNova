@@ -80,15 +80,17 @@ export default {
 
   /**
    * A manual trigger, for when a notification lands and somebody wants it now.
-   *   curl -H "x-cron-token: $CRON_TOKEN" https://fuel-cron.<you>.workers.dev/
+   *   curl -X POST -H "x-cron-token: $CRON_TOKEN" https://fuel-cron.<you>.workers.dev/
    * The Worker's own token is separate from the sync token so that a leaked cron
    * URL cannot be used to hammer the sweep endpoint directly.
    */
   async fetch(request, env) {
-    if (request.method !== 'POST' && request.method !== 'GET') {
+    if (request.method !== 'POST') {
       return new Response('Method not allowed', { status: 405 })
     }
-    if (env.CRON_TOKEN && request.headers.get('x-cron-token') !== env.CRON_TOKEN) {
+    // Fail closed: without a separate manual-trigger token this public Worker URL
+    // must not act as a confused deputy using its server-side FUEL_SYNC_TOKEN.
+    if (!env.CRON_TOKEN || request.headers.get('x-cron-token') !== env.CRON_TOKEN) {
       return new Response('Unauthorized', { status: 401 })
     }
     const summary = await sweep(env)

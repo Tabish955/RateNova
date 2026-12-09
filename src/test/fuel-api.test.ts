@@ -322,6 +322,19 @@ describe('POST /api/v1/fuel-prices/sync', () => {
 
     const viaQuery = await call(syncHandler, { url: '/api/v1/fuel-prices/sync?token=the-wrong-one', method: 'POST' })
     expect(viaQuery.status).toBe(401)
+
+    const validTokenInQuery = await call(syncHandler, {
+      url: '/api/v1/fuel-prices/sync?token=the-right-one',
+      method: 'POST',
+    })
+    expect(validTokenInQuery.status).toBe(401)
+
+    const getWithBearer = await call(syncHandler, {
+      url: '/api/v1/fuel-prices/sync',
+      method: 'GET',
+      headers: { authorization: 'Bearer the-right-one' },
+    })
+    expect(getWithBearer.status).toBe(405)
   })
 
   it('runs a sweep for the right token and reports what happened', async () => {

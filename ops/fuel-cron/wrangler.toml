@@ -4,7 +4,7 @@
 # The cron string is a five-field Unix cron in UTC.
 #
 #   npx wrangler secret put FUEL_SYNC_TOKEN   # the same token Vercel holds
-#   npx wrangler secret put CRON_TOKEN        # optional, guards the manual trigger
+#   npx wrangler secret put CRON_TOKEN        # required to guard the manual trigger
 #   npx wrangler deploy
 
 # A Worker created in the Cloudflare dashboard keeps its own configuration there, and
