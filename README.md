@@ -33,6 +33,28 @@ Most converters show you a number and hope you do not ask when it was true. This
 - **Six providers**, including the European Commission's Weekly Oil Bulletin for all 27 member states, Malaysia's Ministry of Finance, and New Zealand's Commerce Commission.
 - **No accounts, no markup, no invented quote.** Preferences stay in your browser; the only thing that reaches a third party is an anonymous aggregate page count, disclosed on the [privacy page](https://ratenova.vercel.app/privacy).
 
+> [!NOTE]
+> These are screenshots of the live interface, retained in the repository so they render directly in this README.
+
+<table>
+<tr>
+<td width="50%"><img src="README-assets/screenshots/home-light.png" alt="RateNova currency converter in light mode"><br><sub><b>Converter · light theme.</b> Editable amount fields with the reference date beside the result.</sub></td>
+<td width="50%"><img src="README-assets/screenshots/home-dark.png" alt="RateNova currency converter in dark mode"><br><sub><b>Converter · dark theme.</b></sub></td>
+</tr>
+<tr>
+<td><img src="README-assets/screenshots/rates.png" alt="RateNova currency rate sheet"><br><sub><b>Rate sheet.</b> Searchable and sortable published rates.</sub></td>
+<td><img src="README-assets/screenshots/fuel-prices.png" alt="RateNova country fuel prices with evidence statuses"><br><sub><b>Fuel prices.</b> Country-level figures with evidence status.</sub></td>
+</tr>
+<tr>
+<td><img src="README-assets/screenshots/fuel-country.png" alt="RateNova fuel prices and history for an individual country"><br><sub><b>Country detail.</b> Prices, source evidence and history.</sub></td>
+<td><img src="README-assets/screenshots/method.png" alt="RateNova methodology page"><br><sub><b>Methodology.</b> Source and data limitations.</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<img src="README-assets/screenshots/home-mobile.png" alt="RateNova converter on a mobile screen" width="360">
+<br><sub><b>Mobile layout.</b></sub>
+</div>
 
 ## Contents
 
