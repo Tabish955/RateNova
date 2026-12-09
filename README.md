@@ -12,7 +12,7 @@
 **Every rate, dated.** A currency converter and a national fuel-price reference that puts the date behind every figure, names the source it came from, and counts the independent sources that agree with it.
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
-[![Tests](https://img.shields.io/badge/tests-322%20passing-0c5c46?style=flat-square)](#quality)
+[![Tests](https://img.shields.io/badge/tests-326%20passing-0c5c46?style=flat-square)](#quality)
 [![Bundle](https://img.shields.io/badge/bundle-131%20kB%20gzipped-0c5c46?style=flat-square)](#quality)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
 [![Accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy-in-plain-words)
@@ -30,7 +30,7 @@ Most converters show you a number and hope you do not ask when it was true. This
 
 - **340+ codes** — currencies, digital assets, metals and units of account — converted both ways, with amount steppers, a `⌘K` palette, a printable slip and a copyable message that carries its own date.
 - **180 countries** of national petrol, diesel, kerosene and LPG prices, each with its effective date, its price definition, and a verdict: *officially verified*, *corroborated*, *single source*, *disputed* or *stale*.
-- **Six providers**, including the European Commission's Weekly Oil Bulletin for all 27 member states, Malaysia's Ministry of Finance, and New Zealand's Commerce Commission.
+- **Six active providers by default**, including the European Commission's Weekly Oil Bulletin for all 27 member states, Malaysia's Ministry of Finance, and New Zealand's Commerce Commission. The U.S. Energy Information Administration's free-key weekly national survey is also integrated, and activates when `EIA_API_KEY` is configured.
 - **No accounts, no markup, no invented quote.** Preferences stay in your browser; the only thing that reaches a third party is an anonymous aggregate page count, disclosed on the [privacy page](https://ratenova.vercel.app/privacy).
 
 > [!NOTE]
@@ -106,11 +106,12 @@ National prices are harder than exchange rates, because a country's price is a c
 | **Disputed** | Sources disagree by more than tolerance — both figures are shown, neither is preferred silently |
 | **Stale** | The publisher has not restated it inside its own cadence |
 
-### Six providers, four categories
+### Seven provider adapters, four categories
 
 | Provider | Covers | Category | What makes it usable |
 | --- | --- | --- | --- |
 | **European Commission** — Weekly Oil Bulletin | 27 EU member states | A | National consumer prices reported under COM(2013) 8737, in EUR per 1000 litres, published every Thursday |
+| **U.S. Energy Information Administration (EIA)** | United States | A | Weekly national retail survey averages for regular gasoline and diesel; optional adapter, activated only with a free registered server-side key |
 | **data.gov.my** — Ministry of Finance | Malaysia | A | The government's own weekly retail prices as open data, a full history since 2017 |
 | **Commerce Commission** | New Zealand | B | A regulator's national mean of station prices, fortnightly |
 | **OilPrices.pk** | Pakistan | B | OGRA's notified maximum ex-depot prices, transcribed from the notification PDFs |
@@ -178,7 +179,7 @@ npm run dev      # http://localhost:5173
 ```bash
 npm run build    # typecheck, then a production build (~400 kB, 131 kB gzipped)
 npm run preview  # serve the build
-npm test         # 322 tests across 33 files, including a deployment rehearsal
+npm test         # 326 tests across 34 files, including a deployment rehearsal
 ```
 
 `npm run dev` runs the functions in `api/` through a small Vite middleware, so every endpoint can be exercised locally with the same code Vercel runs. With no keys configured the site works end to end: rates come from the public CDN, insights fall back to arithmetic, and fuel prices come from memory or Postgres if you point it there. Copy [`.env.example`](.env.example) to `.env` only if you want the optional pieces.
@@ -225,7 +226,7 @@ The thirteen files under `api/` carry no type annotations and every relative imp
 
 | | |
 | --- | --- |
-| **322 tests**, 33 files | Parsers, XLSX reading, tier resolution, the converter, chart, palette, routing, theme, the fuel API, the security headers, the CSP hashes, and a full deployment rehearsal |
+| **326 tests**, 34 files | Parsers, XLSX reading, tier resolution, the converter, chart, palette, routing, theme, the fuel API, the security headers, the CSP hashes, and a full deployment rehearsal |
 | **`tsc --noEmit`** | Strict TypeScript across the app and the libraries behind the functions |
 | **5 runtime dependencies** | React, React DOM, React Router, and two variable fonts. No UI kit, no chart library, no analytics SDK |
 | **~400 kB / 131 kB gzipped** | One entry chunk, one stylesheet, local SVG marks |

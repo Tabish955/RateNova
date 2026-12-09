@@ -12,7 +12,7 @@
  * status shown is the status the sweep just produced rather than a stale field.
  */
 
-import { PROVIDER_META } from './providers/index.js'
+import { enabledProviders } from './providers/index.js'
 import type { SourceCategory } from './types.js'
 
 export type RegistryStatus = 'live' | 'documented' | 'blocked' | 'retired'
@@ -84,7 +84,7 @@ export function fromDb(row: DbRow, integrated: boolean): RegistryRow {
  * produce: everything the code itself knows, which is exactly the set we read.
  */
 export function fromProviders(): RegistryRow[] {
-  return PROVIDER_META.map((meta) => ({
+  return enabledProviders().map((provider) => provider.meta).map((meta) => ({
     id: meta.id,
     name: meta.name,
     countryCode: Array.isArray(meta.covers) ? (meta.covers[0] ?? null) : null,
@@ -93,7 +93,7 @@ export function fromProviders(): RegistryRow[] {
     sourceUrl: meta.home,
     endpoint: null,
     fuels: meta.fuels,
-    priceDefinition: meta.official ? 'regulated' : 'market_reported',
+    priceDefinition: meta.definition ?? (meta.official ? 'regulated' : 'market_reported'),
     updateFrequency: meta.cadence,
     licence: meta.licence,
     status: 'live' as const,
@@ -112,7 +112,7 @@ export function fromProviders(): RegistryRow[] {
  * an operator adds can never claim to be running before the code that reads it exists.
  */
 export function merge(dbRows: DbRow[] | null): RegistryRow[] {
-  const live = new Set(PROVIDER_META.map((meta) => meta.id))
+  const live = new Set(enabledProviders().map((provider) => provider.meta.id))
   const byId = new Map<string, RegistryRow>()
   for (const row of dbRows ?? []) {
     const integrated = live.has(row.id) && row.status === 'live'

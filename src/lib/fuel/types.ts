@@ -86,6 +86,8 @@ export type SourceMeta = {
   cadence: string
   /** True when the figures are government notifications rather than surveys. */
   official: boolean
+  /** Price semantics declared by the source; defaults are only for older metadata. */
+  definition?: PriceDefinition
   /** Anything a reader of the data page needs to know before trusting it. */
   note?: string
 }

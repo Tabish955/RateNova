@@ -86,6 +86,7 @@ export const EC_OIL_BULLETIN_META: SourceMeta = {
   refreshMs: 12 * 60 * 60 * 1000,
   cadence: 'Weekly. Prices are dated the Monday they were collected and published on the Thursday, so the newest figure is a few days old by design',
   official: true,
+  definition: 'national_average',
   note: 'National consumer prices including tax, reported by each Member State under COM(2013) 8737. The weighted EUR27 and euro-area averages in the same file are not countries and are not stored.',
 }
 

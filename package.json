@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Free currency converter and country-by-country fuel price tracker, built on dated, sourced reference rates.",
+  "description": "Open-source currency converter and fuel price data API with dated exchange rates and sourced national fuel prices.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -41,9 +41,15 @@
   "homepage": "https://ratenova.vercel.app/",
   "keywords": [
     "currency",
+    "currency-converter",
     "exchange-rates",
+    "exchange-rate-api",
     "fuel-prices",
+    "fuel-price-api",
+    "retail-fuel-data",
+    "official-fuel-data",
     "open-data",
+    "open-source",
     "react",
     "typescript"
   ],

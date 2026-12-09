@@ -51,6 +51,7 @@ export default async function handler(req, res) {
         category: meta.category,
         covers: meta.covers,
         official: meta.official,
+        definition: meta.definition ?? (meta.official ? 'regulated' : 'market_reported'),
         countries: meta.countries,
         fuels: meta.fuels,
         cadence: meta.cadence,

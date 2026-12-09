@@ -1,18 +1,18 @@
 /**
  * The providers we actually ask, and the order we ask them in.
  *
- * Two are Pakistan-specific and read the notifications of the day; one is global.
- * That asymmetry is deliberate and is shown to the visitor rather than hidden: the
- * countries where a regulator publishes a number get a stronger label than the
- * countries where only an aggregator has an opinion.
+ * Sources include government datasets, country-specific feeds, and a global
+ * aggregator. Their scope and evidence class stay visible rather than being flattened
+ * into a single "official" label. Credential-backed providers remain inactive until
+ * their server-side environment variable is configured.
  *
- * A provider can be switched off with `FUEL_PROVIDERS` (a comma-separated list of
- * ids) without touching code, which is what to do when one of them starts failing
- * its own terms — the feature keeps working with what is left.
+ * Providers can be restricted with `FUEL_PROVIDERS` (a comma-separated list of ids)
+ * without touching code, which is useful if a source fails or changes its reuse terms.
  */
 
 import { autoonesPk, AUTOONES_META } from './autoones-pk.js'
 import { ecOilBulletin, EC_OIL_BULLETIN_META } from './ec-oil-bulletin.js'
+import { eiaUs, EIA_US_META } from './eia-us.js'
 import { myDataGov, MY_DATA_GOV_META } from './my-data-gov.js'
 import { nzComcom, NZ_COMCOM_META } from './nz-comcom.js'
 import { oilpricesPk, OILPRICES_META } from './oilprices-pk.js'
@@ -27,9 +27,9 @@ import type { SourceTier } from '../types.js'
  * Malaysia's own open-data file is not going to be outvoted by an aggregator's estimate
  * of the same litre.
  */
-export const ALL_PROVIDERS: Provider[] = [ecOilBulletin, myDataGov, nzComcom, oilpricesPk, autoonesPk, openvan]
+export const ALL_PROVIDERS: Provider[] = [ecOilBulletin, eiaUs, myDataGov, nzComcom, oilpricesPk, autoonesPk, openvan]
 
-export const PROVIDER_META = [EC_OIL_BULLETIN_META, MY_DATA_GOV_META, NZ_COMCOM_META, OILPRICES_META, AUTOONES_META, OPENVAN_META]
+export const PROVIDER_META = [EC_OIL_BULLETIN_META, EIA_US_META, MY_DATA_GOV_META, NZ_COMCOM_META, OILPRICES_META, AUTOONES_META, OPENVAN_META]
 
 function readEnv(): Record<string, string | undefined> {
   const scope = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }
@@ -38,14 +38,16 @@ function readEnv(): Record<string, string | undefined> {
 
 export function enabledProviders(env: Record<string, string | undefined> = readEnv()): Provider[] {
   const raw = (env.FUEL_PROVIDERS || '').trim()
-  if (!raw) return ALL_PROVIDERS
   const allowed = new Set(
     raw
       .split(',')
       .map((id) => id.trim())
       .filter(Boolean),
   )
-  return ALL_PROVIDERS.filter((provider) => allowed.has(provider.meta.id))
+  return ALL_PROVIDERS.filter((provider) => {
+    if (provider.requiresEnv && !env[provider.requiresEnv]?.trim()) return false
+    return !raw || allowed.has(provider.meta.id)
+  })
 }
 
 /**

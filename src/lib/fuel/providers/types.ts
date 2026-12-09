@@ -36,6 +36,8 @@ export type ProviderContext = {
 
 export type Provider = {
   meta: SourceMeta
+  /** Provider is omitted from active sweeps until this server-side secret exists. */
+  requiresEnv?: string
   /** Everything the provider publishes, in one request where possible. */
   fetchAll(ctx: ProviderContext): Promise<SourceObservation[]>
   /** One country, where the provider supports narrowing; used for the fast path. */

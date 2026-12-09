@@ -49,6 +49,7 @@ export const NZ_COMCOM_META: SourceMeta = {
   refreshMs: 12 * 60 * 60 * 1000,
   cadence: 'Fortnightly, published with each monitoring report',
   official: false,
+  definition: 'national_average',
   note: 'A national mean of station prices sourced from Gaspy, inclusive of excise, ETS and GST. Revised retrospectively, so it is a reported average rather than a notified price.',
 }
 
