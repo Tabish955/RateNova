@@ -24,25 +24,15 @@
       name="twitter:description"
       content="Convert between currencies, crypto and metals at dated reference rates. No account, no markup, no invented live number."
     />
-    <!--
-      Search Console and Bing verification.
-
-      Paste the two tags the consoles give you here, as <meta> lines, and they will be
-      served with every entry point of the site. The alternative for Google — the HTML
-      file method — is to drop their file into public/, which is served verbatim.
-      docs/seo.md walks through both consoles click by click.
-    -->
-    <!-- <meta name="google-site-verification" content="PASTE_FROM_SEARCH_CONSOLE" /> -->
-    <!-- <meta name="msvalidate.01" content="PASTE_FROM_BING_WEBMASTER_TOOLS" /> -->
-
-    <!-- Google Tag Manager -->
-    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-529NBGMK"></script>
+    <!-- Google Analytics 4 -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-20NXVYKB9D"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+      gtag('config', 'G-20NXVYKB9D');
     </script>
-    <!-- End Google Tag Manager -->
+    <!-- End Google Analytics 4 -->
 
     <script type="application/ld+json">
       {
@@ -134,7 +124,6 @@
       </span>
     </div>
     <style>
-      /* First paint before the bundle runs: the mark, then the app takes over. */
       #boot {
         position: fixed;
         inset: 0;
@@ -145,14 +134,8 @@
         background: #f4f0e6;
         transition: opacity 180ms ease;
       }
-      #boot[data-done="true"] {
-        opacity: 0;
-      }
-      .boot-lockup {
-        display: inline-flex;
-        align-items: center;
-        gap: 12px;
-      }
+      #boot[data-done="true"] { opacity: 0; }
+      .boot-lockup { display: inline-flex; align-items: center; gap: 12px; }
       .boot-word {
         font-family: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
         font-size: 1.5rem;
@@ -160,25 +143,13 @@
         letter-spacing: -0.012em;
         color: #16130d;
       }
-      html[data-theme='dark'] #boot {
-        background: #12110d;
-      }
-      html[data-theme='dark'] .boot-word {
-        color: #f1ebdd;
-      }
+      html[data-theme='dark'] #boot { background: #12110d; }
+      html[data-theme='dark'] .boot-word { color: #f1ebdd; }
       @media (prefers-color-scheme: dark) {
-        html:not([data-theme]) #boot {
-          background: #12110d;
-        }
-        html:not([data-theme]) .boot-word {
-          color: #f1ebdd;
-        }
+        html:not([data-theme]) #boot { background: #12110d; }
+        html:not([data-theme]) .boot-word { color: #f1ebdd; }
       }
-      @media (prefers-reduced-motion: reduce) {
-        #boot {
-          transition: none;
-        }
-      }
+      @media (prefers-reduced-motion: reduce) { #boot { transition: none; } }
     </style>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
