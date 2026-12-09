@@ -23,6 +23,10 @@ type Entry = { name: string; method: number; compressed: number; offset: number;
 const SIG_EOCD = 0x06054b50
 const SIG_CENTRAL = 0x02014b50
 const SIG_LOCAL = 0x04034b50
+const MAX_ARCHIVE_BYTES = 8 * 1024 * 1024
+const MAX_ARCHIVE_ENTRIES = 2_048
+const MAX_ENTRY_OUTPUT_BYTES = 16 * 1024 * 1024
+const MAX_TOTAL_OUTPUT_BYTES = 64 * 1024 * 1024
 
 function u16(bytes: Uint8Array, at: number): number {
   return bytes[at] | (bytes[at + 1] << 8)
@@ -36,6 +40,7 @@ const decoder = new TextDecoder('utf-8')
 
 /** The zip directory, which sits at the end of the file behind a variable-length comment. */
 function readDirectory(bytes: Uint8Array): Entry[] {
+  if (bytes.byteLength > MAX_ARCHIVE_BYTES) throw new Error('XLSX archive exceeds the compressed-size limit')
   let eocd = -1
   const floor = Math.max(0, bytes.length - 66_000)
   for (let at = bytes.length - 22; at >= floor; at -= 1) {
@@ -47,6 +52,7 @@ function readDirectory(bytes: Uint8Array): Entry[] {
   if (eocd < 0) throw new Error('not an XLSX file: no zip directory')
 
   const count = u16(bytes, eocd + 10)
+  if (count > MAX_ARCHIVE_ENTRIES) throw new Error('XLSX archive contains too many entries')
   let at = u32(bytes, eocd + 16)
   const entries: Entry[] = []
   for (let index = 0; index < count; index += 1) {
@@ -65,22 +71,54 @@ function readDirectory(bytes: Uint8Array): Entry[] {
   return entries
 }
 
-async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+async function collectLimited(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('XLSX entry exceeds the expanded-size limit')
+      }
+      chunks.push(value)
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined)
+    throw error
+  }
+
+  const output = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    output.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return output
 }
 
-async function readEntry(bytes: Uint8Array, entry: Entry): Promise<Uint8Array> {
+async function inflateRaw(bytes: Uint8Array, limit: number): Promise<Uint8Array> {
+  const stream = new Blob([bytes as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+  return collectLimited(stream, limit)
+}
+
+async function readEntry(bytes: Uint8Array, entry: Entry, limit: number): Promise<Uint8Array> {
   const at = entry.offset
-  if (u32(bytes, at) !== SIG_LOCAL) throw new Error(`not an XLSX file: bad local header for ${entry.name}`)
+  if (u32(bytes, at) !== SIG_LOCAL) throw new Error('not an XLSX file: bad local header')
   const nameLength = u16(bytes, at + 26)
   const extraLength = u16(bytes, at + 28)
   const start = at + 30 + nameLength + extraLength
   const raw = bytes.subarray(start, start + entry.compressed)
   // Method 0 is stored, which is what the tests write. Published files use method 8.
-  if (entry.method === 0) return raw
-  if (entry.method !== 8) throw new Error(`${entry.name} is compressed with method ${entry.method}, which is not read`)
-  return inflateRaw(raw)
+  if (entry.method === 0) {
+    if (raw.byteLength > limit) throw new Error('XLSX entry exceeds the expanded-size limit')
+    return raw
+  }
+  if (entry.method !== 8) throw new Error(`XLSX entry uses unsupported compression method ${entry.method}`)
+  return inflateRaw(raw, limit)
 }
 
 /** Strip the namespace prefix Excel puts on every element: `<x:row>` and `<x:c>` are common. */
@@ -153,19 +191,22 @@ function parseSheet(xml: string, shared: string[]): SheetRows {
 export type NamedSheet = { name: string; rows: SheetRows }
 
 /** The worksheet names in the order the workbook lists them, via its relationships file. */
-async function sheetNames(bytes: Uint8Array, entries: Map<string, Entry>): Promise<Map<string, string>> {
+async function sheetNames(
+  entries: Map<string, Entry>,
+  read: (entry: Entry) => Promise<Uint8Array>,
+): Promise<Map<string, string>> {
   const names = new Map<string, string>()
   const workbook = entries.get('xl/workbook.xml')
   const rels = entries.get('xl/_rels/workbook.xml.rels')
   if (!workbook || !rels) return names
   const relTargets = new Map<string, string>()
-  const relXml = localName(decoder.decode(await readEntry(bytes, rels)))
+  const relXml = localName(decoder.decode(await read(rels)))
   for (const match of relXml.matchAll(/<Relationship\b[^>]*>/g)) {
     const id = /\bId="([^"]+)"/.exec(match[0])?.[1]
     const target = /\bTarget="([^"]+)"/.exec(match[0])?.[1]
     if (id && target) relTargets.set(id, target.replace(/^\/?xl\//, '').replace(/^\//, ''))
   }
-  const workbookXml = localName(decoder.decode(await readEntry(bytes, workbook)))
+  const workbookXml = localName(decoder.decode(await read(workbook)))
   for (const match of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
     const name = /\bname="([^"]*)"/.exec(match[0])?.[1]
     const rid = /\br:id="([^"]+)"/.exec(match[0])?.[1]
@@ -185,7 +226,15 @@ async function sheetNames(bytes: Uint8Array, entries: Map<string, Entry>): Promi
 export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
   const entries = readDirectory(bytes)
   const byName = new Map(entries.map((entry) => [entry.name, entry]))
-  const names = await sheetNames(bytes, byName)
+  let expandedBytes = 0
+  const read = async (entry: Entry) => {
+    const remaining = MAX_TOTAL_OUTPUT_BYTES - expandedBytes
+    if (remaining <= 0) throw new Error('XLSX archive exceeds the expanded-size limit')
+    const content = await readEntry(bytes, entry, Math.min(MAX_ENTRY_OUTPUT_BYTES, remaining))
+    expandedBytes += content.byteLength
+    return content
+  }
+  const names = await sheetNames(byName, read)
 
   const shared = byName.get('xl/sharedStrings.xml')
   // The prefix has to come off this file too. A workbook written by a tool that prefixes
@@ -193,7 +242,7 @@ export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
   // the sheet then finds no strings at all: every heading and every date silently becomes
   // an empty cell while the numbers survive, which reads like a file with no table in it.
   const sharedStrings = shared
-    ? parseSharedStrings(localName(decoder.decode(await readEntry(bytes, shared))))
+    ? parseSharedStrings(localName(decoder.decode(await read(shared))))
     : []
 
   // Not every workbook names its sheets `sheet1.xml`. The New Zealand file's table sheet is
@@ -217,7 +266,7 @@ export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
 
   const out: NamedSheet[] = []
   for (const sheet of sheets) {
-    const xml = localName(decoder.decode(await readEntry(bytes, sheet)))
+    const xml = localName(decoder.decode(await read(sheet)))
     const fallback = sheet.name.replace(/^xl\/worksheets\//, '').replace(/\.xml$/, '')
     out.push({ name: names.get(sheet.name) ?? fallback, rows: parseSheet(xml, sharedStrings) })
   }
