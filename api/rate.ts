@@ -26,7 +26,8 @@ import { allow, clientKey } from '../src/lib/insight-guard.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 /** The same ceiling as `/api/rates`: enough for a person, too little to be a proxy. */
-const READ_POLICY = { burst: 120, burstMs: 60_000, day: 20_000, dayMs: 24 * 60 * 60 * 1000 }
+const READ_POLICY = { burst: 30, burstMs: 60_000, day: 1_000, dayMs: 24 * 60 * 60 * 1000 }
+const FRESH_POLICY = { burst: 5, burstMs: 60_000, day: 100, dayMs: 24 * 60 * 60 * 1000 }
 const TIMEOUT_MS = 8_000
 
 const getJson = serverGetJson(TIMEOUT_MS)
@@ -65,14 +66,24 @@ export default async function handler(req, res) {
     return
   }
 
-  const quota = allow(`rate:${clientKey(req.headers ?? {})}`, READ_POLICY)
+  const query = readQuery(req)
+  const fresh = firstValue(query.fresh) === '1'
+  const caller = clientKey(req.headers ?? {})
+  const quota = allow(`currency-rate:${caller}`, READ_POLICY)
   if (!quota.ok) {
     res.setHeader('Retry-After', String(quota.retryAfter))
-    res.status(429).json({ ok: false, error: 'Too many requests. Try again in a minute.' })
+    res.status(429).json({ ok: false, error: 'Rate limit exceeded. Please retry after the indicated delay.' })
     return
   }
+  if (fresh) {
+    const freshQuota = allow(`currency-rate-fresh:${caller}`, FRESH_POLICY)
+    if (!freshQuota.ok) {
+      res.setHeader('Retry-After', String(freshQuota.retryAfter))
+      res.status(429).json({ ok: false, error: 'Fresh upstream checks are limited to 5 per minute and 100 per day. Please retry after the indicated delay.' })
+      return
+    }
+  }
 
-  const query = readQuery(req)
   const from = (firstValue(query.from) || firstValue(query.base) || 'usd').toLowerCase()
   const to = (firstValue(query.to) || firstValue(query.target)).toLowerCase()
 
@@ -81,7 +92,6 @@ export default async function handler(req, res) {
     return
   }
 
-  const fresh = firstValue(query.fresh) === '1'
   const today = new Date().toISOString().slice(0, 10)
   const shared = await collectShared({ base: from, today, fresh, getJson })
   const collected = shared.collected
