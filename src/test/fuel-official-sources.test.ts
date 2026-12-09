@@ -384,6 +384,15 @@ describe('reading a spreadsheet', () => {
     expect(sheets.map((sheet) => sheet.name)).toEqual(['Chart', 'Data'])
   })
 
+  it('reads shared strings in a workbook that prefixes every element', async () => {
+    const rows = await readXlsx(
+      xlsx([['DATE', 'FUEL_TYPE'], ['24/11/2026', 'Diesel']], { prefix: 'x', shared: ['DATE', 'FUEL_TYPE'] }),
+    )
+    // Numbers survived while every string disappeared when the prefix was left on, which
+    // looked exactly like a worksheet that held no table.
+    expect(rows[0]).toEqual(['DATE', 'FUEL_TYPE'])
+  })
+
   it('reads shared strings, which is how Excel stores the headings', async () => {
     const rows = await readXlsx(xlsx([['Date', 'Price'], ['2026-11-24', '325']], { shared: ['Date', 'Price'] }))
     expect(rows[0]).toEqual(['Date', 'Price'])
