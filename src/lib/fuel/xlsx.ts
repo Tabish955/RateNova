@@ -190,15 +190,30 @@ export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
   const shared = byName.get('xl/sharedStrings.xml')
   const sharedStrings = shared ? parseSharedStrings(decoder.decode(await readEntry(bytes, shared))) : []
 
+  // Not every workbook names its sheets `sheet1.xml`. The New Zealand file's table sheet is
+  // named for its contents, which a stricter pattern silently skips: the reader then sees
+  // one sheet of chart numbers and reports that there is no price table anywhere.
+  const order = new Map<string, number>()
+  let position = 0
+  for (const path of names.keys()) order.set(path, position++)
+
   const sheets = entries
-    .filter((entry) => /^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name))
-    .sort((a, b) => Number(/(\d+)\.xml$/.exec(a.name)?.[1] ?? 0) - Number(/(\d+)\.xml$/.exec(b.name)?.[1] ?? 0))
+    .filter((entry) => /^xl\/worksheets\/[^/]+\.xml$/.test(entry.name))
+    .sort((a, b) => {
+      const left = order.get(a.name)
+      const right = order.get(b.name)
+      if (left !== undefined && right !== undefined) return left - right
+      if (left !== undefined) return -1
+      if (right !== undefined) return 1
+      return a.name.localeCompare(b.name)
+    })
   if (sheets.length === 0) throw new Error('XLSX has no worksheet')
 
   const out: NamedSheet[] = []
   for (const sheet of sheets) {
     const xml = localName(decoder.decode(await readEntry(bytes, sheet)))
-    out.push({ name: names.get(sheet.name) ?? sheet.name, rows: parseSheet(xml, sharedStrings) })
+    const fallback = sheet.name.replace(/^xl\/worksheets\//, '').replace(/\.xml$/, '')
+    out.push({ name: names.get(sheet.name) ?? fallback, rows: parseSheet(xml, sharedStrings) })
   }
   return out
 }
