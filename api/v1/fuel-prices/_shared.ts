@@ -182,13 +182,21 @@ export { beginJson, firstValue, readQuery }
  */
 const BUCKETS = new Map()
 const WINDOW_MS = 60_000
-const MAX_PER_WINDOW = 120
+const MAX_PER_WINDOW = 12
+
+/** Clear the in-memory counters between isolated tests. */
+export function resetFuelApiGuard() {
+  BUCKETS.clear()
+}
 
 export function guard(req, res) {
   try {
     if (!req || req.method === 'OPTIONS') return true
+    const trusted = String(req.headers?.['x-real-ip'] || '').trim()
     const forwarded = String(req.headers?.['x-forwarded-for'] || '')
-    const ip = forwarded.split(',')[0].trim() || req.socket?.remoteAddress || 'unknown'
+    // If Vercel's direct client header is absent, use the last proxy hop rather
+    // than the caller-controlled left-most entry.
+    const ip = trusted || forwarded.split(',').at(-1)?.trim() || req.socket?.remoteAddress || 'unknown'
     const now = Date.now()
     if (BUCKETS.size > 5_000) BUCKETS.clear()
     const bucket = BUCKETS.get(ip)

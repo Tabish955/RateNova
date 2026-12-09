@@ -1,22 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import handler, { resetCollections } from '../../api/rates'
+import ratesHandler, { resetCollections } from '../../api/rates'
+import pairHandler from '../../api/rate'
 import { allow, clientKey, resetLimits } from '../lib/insight-guard'
 import { guard as fuelApiGuard } from '../../api/v1/fuel-prices/_shared'
 
 /**
  * The ceilings in front of the read-only endpoints.
  *
- * They exist for one reason: `/api/rates`, `/api/rate` and `/api/watch` ask
- * third-party mirrors a question on the caller's behalf. A person opening the page
- * costs three requests a minute; a script pointed at the endpoints costs the same
- * three, and then three more, and then three more. These cases pin the point where
- * the second kind of caller is refused, so the allowance cannot be quietly raised
- * or lost in a refactor.
+ * Currency endpoints have a modest per-instance caller cap plus a tighter cap on
+ * `fresh=1`, which bypasses shared caching and fans out to upstream mirrors. These
+ * tests pin the refusal boundaries and Retry-After response so they cannot be
+ * quietly raised or lost in a refactor.
  */
 
 const IP = '203.0.113.9'
 
-function call(headers: Record<string, string> = { 'x-real-ip': IP }) {
+function call(
+  headers: Record<string, string> = { 'x-real-ip': IP },
+  query: Record<string, string> = {},
+  endpoint: typeof ratesHandler | typeof pairHandler = ratesHandler,
+  url = '/api/rates',
+) {
   const sent = { status: 0, headers: {} as Record<string, string>, body: {} as Record<string, unknown> }
   const response = {
     status(code: number) {
@@ -30,7 +34,7 @@ function call(headers: Record<string, string> = { 'x-real-ip': IP }) {
       sent.body = body as Record<string, unknown>
     },
   }
-  return Promise.resolve(handler({ method: 'GET', headers }, response)).then(() => sent)
+  return Promise.resolve(endpoint({ method: 'GET', url, headers, query }, response)).then(() => sent)
 }
 
 function reply(data: unknown) {
@@ -60,7 +64,7 @@ describe('fuel API request identity', () => {
       json: vi.fn(),
     }
 
-    for (let index = 0; index < 120; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       expect(
         fuelApiGuard(
           {
@@ -132,14 +136,33 @@ describe('/api/rates allowance', () => {
     resetLimits()
   })
 
-  it('serves the page and then stops serving the script', async () => {
+  it('allows 30 requests per minute, then returns 429 with Retry-After', async () => {
     let last = await call()
-    for (let i = 0; i < 119; i += 1) last = await call()
+    for (let i = 0; i < 29; i += 1) last = await call()
     expect(last.status).toBe(200)
 
     const refused = await call()
     expect(refused.status).toBe(429)
     expect(Number(refused.headers['Retry-After'])).toBeGreaterThan(0)
-    expect(String(refused.body.error)).toMatch(/try again in a minute/i)
+    expect(String(refused.body.error)).toMatch(/retry after/i)
+  })
+
+  it('applies the standard cap to the compact single-pair endpoint too', async () => {
+    let last = { status: 0, headers: {}, body: {} } as Awaited<ReturnType<typeof call>>
+    for (let i = 0; i < 30; i += 1) last = await call({ 'x-real-ip': IP }, { from: 'usd', to: 'pkr' }, pairHandler, '/api/rate')
+    expect(last.status).toBe(200)
+    const refused = await call({ 'x-real-ip': IP }, { from: 'usd', to: 'pkr' }, pairHandler, '/api/rate')
+    expect(refused.status).toBe(429)
+    expect(Number(refused.headers['Retry-After'])).toBeGreaterThan(0)
+  })
+
+  it('limits uncached fresh mirror checks to five per minute', async () => {
+    let last = { status: 0, headers: {}, body: {} } as Awaited<ReturnType<typeof call>>
+    for (let i = 0; i < 5; i += 1) last = await call({ 'x-real-ip': IP }, { fresh: '1' })
+    expect(last.status).toBe(200)
+    const refused = await call({ 'x-real-ip': IP }, { fresh: '1' })
+    expect(refused.status).toBe(429)
+    expect(Number(refused.headers['Retry-After'])).toBeGreaterThan(0)
+    expect(String(refused.body.error)).toMatch(/5 per minute/)
   })
 })

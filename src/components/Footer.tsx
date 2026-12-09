@@ -22,7 +22,7 @@ export function Footer() {
 
         <nav className="footer-nav" aria-label="Footer">
           <p className="label">Pages</p>
-          <Link to="/">Convert</Link><Link to="/rates">Rates</Link>
+          <Link to="/">Convert</Link><Link to="/rates">Rates</Link><Link to="/api">API docs</Link>
           <Link to="/method">Method and limits</Link><Link to="/faq">Questions</Link>
           <Link to="/sources">Sources</Link><Link to="/privacy">Privacy and data</Link><Link to="/terms">Terms</Link>
         </nav>

@@ -52,7 +52,8 @@ const CODE = /^[a-z0-9]{2,12}$/i
  * ceiling that stops a script from using the mirrors as its own free proxy.
  * A person reading the page, even with several tabs open, stays far below it.
  */
-const READ_POLICY = { burst: 120, burstMs: 60_000, day: 20_000, dayMs: 24 * 60 * 60 * 1000 }
+const READ_POLICY = { burst: 30, burstMs: 60_000, day: 1_000, dayMs: 24 * 60 * 60 * 1000 }
+const FRESH_POLICY = { burst: 5, burstMs: 60_000, day: 100, dayMs: 24 * 60 * 60 * 1000 }
 /** Distinct pairs held in memory at once; a scanner cannot grow this without bound. */
 const COLLECTION_KEYS = 500
 
@@ -123,20 +124,26 @@ export default async function handler(req, res) {
     return
   }
 
-  const quota = allow(`rates:${clientKey(req.headers ?? {})}`, READ_POLICY)
+  const query = readQuery(req)
+  const fresh = firstValue(query.fresh) === '1'
+  const caller = clientKey(req.headers ?? {})
+  const quota = allow(`currency-rates:${caller}`, READ_POLICY)
   if (!quota.ok) {
     res.setHeader('Retry-After', String(quota.retryAfter))
-    res.status(429).json({
-      ok: false,
-      error: 'Too many requests. The rate is published once a day; try again in a minute.',
-    })
+    res.status(429).json({ ok: false, error: 'Rate limit exceeded. Please retry after the indicated delay.' })
     return
   }
+  if (fresh) {
+    const freshQuota = allow(`currency-rates-fresh:${caller}`, FRESH_POLICY)
+    if (!freshQuota.ok) {
+      res.setHeader('Retry-After', String(freshQuota.retryAfter))
+      res.status(429).json({ ok: false, error: 'Fresh upstream checks are limited to 5 per minute and 100 per day. Please retry after the indicated delay.' })
+      return
+    }
+  }
 
-  const query = readQuery(req)
   const base = (firstValue(query.base) || 'usd').toLowerCase()
   const target = firstValue(query.target).toLowerCase()
-  const fresh = firstValue(query.fresh) === '1'
 
   if (!CODE.test(base) || (target && !CODE.test(target))) {
     res.status(400).json({ error: 'base and target must be currency codes, like USD or PKR.' })

@@ -56,6 +56,9 @@ export function Masthead() {
           <NavLink to="/fuel-prices" className="nav-link">
             Fuel
           </NavLink>
+          <NavLink to="/api" className="nav-link">
+            API
+          </NavLink>
           <NavLink to="/method" className="nav-link">
             Method
           </NavLink>

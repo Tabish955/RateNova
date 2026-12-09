@@ -90,6 +90,7 @@ describe('GET /sitemap.xml', () => {
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices</loc>')
     // Every page a reader can reach without JavaScript's help is listed by hand, and the
     // countries arrive from the store.
+    expect(body).toContain('<loc>https://ratenova.vercel.app/api</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/faq</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/terms</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/privacy</loc>')

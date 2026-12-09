@@ -22,6 +22,7 @@ const ORIGIN = 'https://ratenova.vercel.app'
 const CORE_PAGES = [
   { path: '/', priority: '1.0', changefreq: 'daily' },
   { path: '/rates', priority: '0.9', changefreq: 'daily' },
+  { path: '/api', priority: '0.7', changefreq: 'monthly' },
   { path: '/fuel-prices', priority: '0.9', changefreq: 'daily' },
   { path: '/method', priority: '0.5', changefreq: 'monthly' },
   { path: '/faq', priority: '0.6', changefreq: 'monthly' },
