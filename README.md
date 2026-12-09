@@ -7,7 +7,7 @@
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
 <<<<<<< HEAD
-[![Tests](https://img.shields.io/badge/tests-274%20passing-0c5c46?style=flat-square)](#run-it)
+[![Tests](https://img.shields.io/badge/tests-276%20passing-0c5c46?style=flat-square)](#run-it)
 =======
 [![Tests](https://img.shields.io/badge/tests-273%20passing-0c5c46?style=flat-square)](#run-it)
 >>>>>>> origin/main
@@ -71,7 +71,7 @@ npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
 <<<<<<< HEAD
-npm test           # 274 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
+npm test           # 276 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 =======
 npm test           # 273 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 >>>>>>> origin/main

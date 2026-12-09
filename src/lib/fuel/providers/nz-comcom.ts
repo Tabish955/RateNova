@@ -114,89 +114,102 @@ function dollars(cell: string): number | null {
   return Math.round(perLitre * 10_000) / 10_000
 }
 
-type Column = { date: number; regular: number; premium: number; diesel: number }
+/**
+ * One row of the sheet, which is long rather than wide: a day, a fuel, a cost and a price.
+ *
+ *   DATE       FUEL_TYPE   REFINED_COSTS   RETAIL_PRICES_AVG
+ *   1/02/2026  91          197.4           258.7
+ *   1/02/2026  95          202.7           275.4
+ *   1/02/2026  Diesel      129.1           188.3
+ *
+ * Dates are day/month/year and prices are NZ cents per litre. Only the retail column is
+ * read: the refined cost sits on the same row and is an input cost, not a pump price.
+ */
+type Layout = { date: number; fuel: number; retail: number }
+
+const FUELS: Array<{ pattern: RegExp; fuel: SourceObservation['fuel']; grade: string }> = [
+  { pattern: /^91\b|regular/, fuel: 'petrol_regular', grade: 'Regular 91, national mean including tax' },
+  { pattern: /^95\b|premium/, fuel: 'petrol_premium', grade: 'Premium 95, national mean including tax' },
+  { pattern: /diesel/, fuel: 'diesel', grade: 'Diesel, national mean including tax' },
+]
 
 /**
- * Find the header row and the columns under it.
+ * Find the header row and the three columns that matter.
  *
- * The file is a spreadsheet made by hand, so the header is located by its words rather than
- * by its position. A file whose header cannot be identified is refused with the row in the
- * message: guessing would put a cost column into a price field, and that is the kind of
- * mistake this project exists to avoid.
+ * The sheet opens with a chart's worth of numbers and blank rows, so the header is located
+ * by its words rather than by its position. A file whose header cannot be identified is
+ * refused with what the first rows actually contained: guessing would put the refined cost
+ * into the price field, and that is the one mistake this parser must not make.
  */
-export function findColumns(rows: SheetRows): Column | null {
-  for (let index = 0; index < Math.min(rows.length, 30); index += 1) {
-    const row = rows[index]
-    const cells = row.map((cell) => cell.trim().toLowerCase())
+export function findLayout(rows: SheetRows): Layout | null {
+  for (let index = 0; index < Math.min(rows.length, 60); index += 1) {
+    const cells = rows[index].map((cell) => cell.trim().toLowerCase())
     const date = cells.findIndex((cell) => cell === 'date' || cell.startsWith('date'))
-    if (date < 0) continue
-    // "Retail price (91)", "91", "Regular 91" all name the same series. A column that says
-    // "refined cost" or "cost" is not a retail price and must not be matched as one.
-    const pick = (pattern: RegExp): number =>
-      cells.findIndex((cell) => pattern.test(cell) && !/cost|spread|margin|import/.test(cell))
-    const regular = pick(/\b91\b|regular/)
-    const premium = pick(/\b95\b|premium/)
-    const diesel = pick(/diesel/)
-    if (regular < 0 && premium < 0 && diesel < 0) continue
-    return { date, regular, premium, diesel }
+    const fuel = cells.findIndex((cell) => /fuel/.test(cell))
+    const retail = cells.findIndex(
+      (cell) => /retail|price/.test(cell) && /avg|average|price/.test(cell) && !/cost/.test(cell),
+    )
+    if (date >= 0 && fuel >= 0 && retail >= 0) return { date, fuel, retail }
   }
   return null
 }
 
-/** The most recent day in the sheet that carries at least one retail price. */
-function newestDay(rows: SheetRows, columns: Column): { day: string; values: Record<string, string> } | null {
-  let best: { day: string; values: Record<string, string> } | null = null
+/** The newest day on which each fuel has a retail price in a plausible range. */
+function newestByFuel(rows: SheetRows, layout: Layout): Map<string, { day: string; value: string }> {
+  const newest = new Map<string, { day: string; value: string }>()
   for (const row of rows) {
-    const day = asDay(row[columns.date] ?? '')
+    const day = asDay(row[layout.date] ?? '')
     if (!day) continue
-    const values: Record<string, string> = {}
-    if (columns.regular >= 0) values.regular = row[columns.regular] ?? ''
-    if (columns.premium >= 0) values.premium = row[columns.premium] ?? ''
-    if (columns.diesel >= 0) values.diesel = row[columns.diesel] ?? ''
-    if (Object.values(values).every((value) => dollars(value) === null)) continue
-    if (!best || best.day < day) best = { day, values }
+    const label = (row[layout.fuel] ?? '').trim().toLowerCase()
+    const kind = FUELS.find((entry) => entry.pattern.test(label))
+    if (!kind) continue
+    const raw = row[layout.retail] ?? ''
+    if (dollars(raw) === null) continue
+    const held = newest.get(kind.fuel)
+    if (!held || held.day < day) newest.set(kind.fuel, { day, value: raw })
   }
-  return best
+  return newest
 }
 
 export function toObservations(rows: SheetRows, retrievedAt: string, fallbackDay: string | null): SourceObservation[] {
-  const columns = findColumns(rows)
-  if (!columns) {
+  const layout = findLayout(rows)
+  if (!layout) {
     const seen = rows
+      .filter((row) => row.some((cell) => cell.trim() !== ''))
       .slice(0, 4)
-      .map((row) => row.slice(0, 6).join(' | '))
+      .map((row) => row.slice(0, 5).join(' | '))
       .join(' // ')
-    throw new Error(`unrecognised sheet layout, first rows: ${seen.slice(0, 240)}`)
-  }
-  const newest = newestDay(rows, columns)
-  if (!newest) return []
-  const day = newest.day ?? fallbackDay
-  if (!day) return []
-
-  const base = {
-    country: 'NZ',
-    countryName: countryName('NZ'),
-    currency: 'NZD',
-    unit: 'litre' as const,
-    definition: 'national_average' as const,
-    source: NZ_COMCOM_META.id,
-    sourceUrl: REPORTS,
-    effectiveDate: null,
-    observedAt: `${day}T00:00:00.000Z`,
-    retrievedAt,
-    official: false,
+    throw new Error(`unrecognised sheet layout, first non-empty rows: ${seen.slice(0, 240)}`)
   }
 
+  const newest = newestByFuel(rows, layout)
   const out: SourceObservation[] = []
-  const push = (fuel: SourceObservation['fuel'], grade: string, value: string | undefined) => {
-    const price = value === undefined ? null : dollars(value)
-    if (price === null) return
-    out.push({ ...base, fuel, grade, price, pricePerLitre: price } as SourceObservation)
-  }
 
-  push('petrol_regular', 'Regular 91, national mean including tax', newest.values.regular)
-  push('petrol_premium', 'Premium 95, national mean including tax', newest.values.premium)
-  push('diesel', 'Diesel, national mean including tax', newest.values.diesel)
+  for (const kind of FUELS) {
+    const found = newest.get(kind.fuel)
+    if (!found) continue
+    const price = dollars(found.value)
+    if (price === null) continue
+    const day = found.day ?? fallbackDay
+    if (!day) continue
+    out.push({
+      country: 'NZ',
+      countryName: countryName('NZ'),
+      currency: 'NZD',
+      unit: 'litre',
+      price: price,
+      pricePerLitre: price,
+      definition: 'national_average',
+      source: NZ_COMCOM_META.id,
+      sourceUrl: REPORTS,
+      grade: kind.grade,
+      fuel: kind.fuel,
+      effectiveDate: null,
+      observedAt: `${day}T00:00:00.000Z`,
+      retrievedAt,
+      official: false,
+    } as SourceObservation)
+  }
 
   return out
 }
