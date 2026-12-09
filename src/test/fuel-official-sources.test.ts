@@ -422,7 +422,10 @@ const EU_ROWS = [
     'Fuel oil - Schweres Heizöl (III) Soufre',
     'GPL pour moteur LPG motor fuel',
   ],
-  ['2026-11-30', '1000 l', '1000 l', '1000 l', 't', '1000 l'],
+  // The day is a real Excel date in the Commission's file, so it arrives as a serial number
+  // of days: 46356 is 2026-11-30. A hand-typed ISO string here would hide exactly the bug
+  // that production found.
+  ['46356', '1000 l', '1000 l', '1000 l', 't', '1000 l'],
   ['Austria', '1,531.00', '1,901.00', '1,644.65', '', ''],
   ['Spain', '1,497.17', '1,731.46', '1,312.63', '761.18', '1,142.30'],
   ['Sweden', '1,324.34', '1,784.99', '1,616.10', '951.66', ''],
@@ -438,6 +441,10 @@ const EU_ROWS = [
 
 describe('the European Union, from the Weekly Oil Bulletin', () => {
   const rows = europe(EU_ROWS, RETRIEVED)
+
+  it('reads the price date out of an Excel serial, which is how the file stores it', () => {
+    expect(rows[0].observedAt).toBe('2026-11-30T00:00:00.000Z')
+  })
   const find = (country: string, fuel: string) =>
     rows.find((row) => row.country === country && row.fuel === fuel)
 

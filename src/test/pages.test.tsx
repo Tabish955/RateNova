@@ -56,6 +56,24 @@ describe('Pages', () => {
     expect(document.title).toBe('Rate Nova | Method and Limits')
   })
 
+  it('says it is open source, and links to the code it is talking about', async () => {
+    // The claim is only worth making if the link works, so the link is the assertion:
+    // every page carries it in the footer, and the method page spells out the licence.
+    renderAt('/')
+    const footer = screen.getByRole('contentinfo')
+    const repo = within(footer).getByRole('link', { name: /Open source, MIT/ })
+    expect(repo).toHaveAttribute('href', 'https://github.com/Tabish955/CurrencyConverter')
+    expect(repo).toHaveAttribute('target', '_blank')
+    expect(repo.getAttribute('rel')).toMatch(/noreferrer/)
+
+    window.history.pushState({}, '', '/method')
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Open source' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'github.com/Tabish955/CurrencyConverter' }),
+    ).toHaveAttribute('href', 'https://github.com/Tabish955/CurrencyConverter')
+  })
+
   it('publishes what it stores and sends', async () => {
     renderAt('/privacy')
 

@@ -34,7 +34,7 @@
 import type { Provider, ProviderContext } from './types.js'
 import type { SourceMeta, SourceObservation } from '../types.js'
 import { countryName } from '../countries.js'
-import { readXlsxSheets, type SheetRows } from '../xlsx.js'
+import { excelDay, readXlsxSheets, type SheetRows } from '../xlsx.js'
 
 const DOCUMENT = 'https://energy.ec.europa.eu/document/download/264c2d0f-f161-4ea3-a777-78faae59bea0_en'
 const SOURCE_URL = 'https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en'
@@ -112,12 +112,21 @@ function perLitre(cell: string): number | null {
 
 /** The day the prices belong to: the row beneath the headings holds it in the first cell. */
 function priceDay(rows: SheetRows, headerRow: number): string | null {
-  for (let index = headerRow + 1; index < Math.min(rows.length, headerRow + 3); index += 1) {
+  // One row above as well as two below: a hand-made sheet can put the date either side of
+  // its headings, and reading both costs nothing.
+  for (let index = Math.max(0, headerRow - 1); index < Math.min(rows.length, headerRow + 3); index += 1) {
     for (const cell of rows[index] ?? []) {
       const text = cell.trim()
       if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text
       const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text)
       if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+      // The Commission's own file stores this cell as a real Excel date, so what arrives
+      // here is a serial number of days (46356), not anything that looks like a date. That
+      // single line is the difference between a working source and a sweep that reports
+      // "the bulletin does not state the day its prices belong to" while the day sits in
+      // plain sight in A2.
+      const serial = excelDay(text)
+      if (serial) return serial
     }
   }
   return null

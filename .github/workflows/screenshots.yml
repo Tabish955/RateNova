@@ -1,0 +1,47 @@
+name: Screenshots
+
+# The README's pictures are photographs of the deployed site, so they are taken by a
+# browser that has a network and a GPU-less Chromium that works. Run it by hand when the
+# design changes, then commit the files it produced; nothing here writes to the repo.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/screenshots.yml'
+      - 'scripts/capture-screenshots.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Installed outside package.json on purpose: contributors should not download a
+      # browser to build the site, and CI should not pin one for them.
+      - name: Install Playwright and its browsers
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capture
+        run: node scripts/capture-screenshots.mjs
+        env:
+          BASE_URL: https://ratenova.vercel.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            docs/screenshots
+            public/og.png
+          if-no-files-found: error
+          retention-days: 7
