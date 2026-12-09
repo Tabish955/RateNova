@@ -36,10 +36,13 @@ through a copyist.
 | Country | Source | Category | Endpoint | Fetch | Licence |
 | --- | --- | --- | --- | --- | --- |
 | Malaysia | data.gov.my (Ministry of Finance) | A | `storage.data.gov.my/commodities/fuelprice.csv` | CSV, weekly, back to March 2017 | CC BY 4.0 |
-| New Zealand | MBIE weekly fuel price monitoring | B | `mbie.govt.nz/assets/.../weekly-table.csv` | CSV, weekly, 2.8 MB | CC BY 4.0 NZ |
+| New Zealand | Commerce Commission fuel price monitoring | B | newest `Fuel-price-monitoring-Data-to-<date>.xlsx` on `comcom.govt.nz` | XLSX, fortnightly, 31 KB | CC BY 4.0 NZ |
 
-Both are read on every sweep, parsed by `src/lib/fuel/providers/{my-data-gov,nz-mbie}.ts`,
-and pinned by `src/test/fuel-official-sources.test.ts` against the real file shapes.
+Both are read on every sweep, parsed by `src/lib/fuel/providers/{my-data-gov,nz-comcom}.ts`,
+and pinned by `src/test/fuel-official-sources.test.ts` against the real file shapes. The
+spreadsheet is read by `src/lib/fuel/xlsx.ts`, a zip-and-XML reader of about 170 lines
+written for this, because a general XLSX library would add a dependency and weight to a
+function that has a 12 second budget.
 
 Three distinctions the adapters keep, because the files themselves make them:
 
@@ -51,8 +54,26 @@ Three distinctions the adapters keep, because the files themselves make them:
   `diesel_skds` and `diesel_budi` are rates for eligible groups. They are not read.
 - **New Zealand is an average, not a regulated price.** It is stored as
   `national_average`, its provider is `official: false`, and it can never outrank a
-  regulated figure in a conflict. The MBIE figure is a real government publication; it is
-  simply not a price anybody is obliged to honour.
+  regulated figure in a conflict. The Commission's own note on the figure says what it is:
+  a national mean of crowd-sourced station prices, inclusive of excise, ETS and 15 per cent
+  GST, revised retrospectively. It is an official publication of a market average, which is
+  exactly the distinction between categories A and B.
+- **The Commission's spreadsheet has two columns per fuel.** Each retail price sits beside
+  a refined cost estimate. Only columns headed as retail prices are read, and a column that
+  says cost, spread, margin or import is refused rather than matched.
+
+### Why New Zealand changed source
+
+MBIE's weekly CSV was the first choice and it is no longer readable. Around 20 May 2026
+`mbie.govt.nz` put its whole domain behind an Imperva JavaScript challenge: the deployment
+gets a 403 and a browser gets a 200, and the data.govt.nz and figure.nz copies sit behind
+the same wall. The sweep records that failure rather than hiding it, and `nz-mbie` is now a
+blocked row in the registry with the reason. Solving a bot challenge is not something this
+project does.
+
+The Commerce Commission is the fuel regulator under the Fuel Industry Act 2020 and
+publishes the same national picture fortnightly as a 31 KB spreadsheet with no wall in
+front of it. That is the source being read.
 
 ## Documented but not integrated
 

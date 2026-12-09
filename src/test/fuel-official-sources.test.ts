@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { toObservations as malaysia, MY_DATA_GOV_META } from '../lib/fuel/providers/my-data-gov'
-import { toObservations as newZealand, NZ_MBIE_META } from '../lib/fuel/providers/nz-mbie'
+import {
+  toObservations as newZealand,
+  newestFile,
+  dayFromFileName,
+  NZ_COMCOM_META,
+} from '../lib/fuel/providers/nz-comcom'
+import { readXlsx, excelDay } from '../lib/fuel/xlsx'
 import { providersForCountry, PROVIDER_META } from '../lib/fuel/providers'
 import type { SourceObservation } from '../lib/fuel/types'
 
 /**
  * The two government sources, parsed from the real file shapes.
  *
- * The fixtures below are the actual headers and row layouts of
- * `storage.data.gov.my/commodities/fuelprice.csv` and MBIE's `weekly-table.csv`, trimmed
- * to a few weeks. What is being pinned is not the numbers but the reading: which column
- * is the pump price, which rows are changes rather than levels, and which of the two
- * Malaysian diesel prices is being published.
+ * The fixtures below are the real headers and row layouts: the CSV that
+ * `storage.data.gov.my/commodities/fuelprice.csv` actually serves, and an XLSX built to the
+ * Commission's published column headings. What is being pinned is not the numbers but the
+ * reading: which column is the pump price, which rows are changes rather than levels,
+ * which of the two Malaysian diesel prices is published, and that a cost column can never
+ * be mistaken for one.
  */
 
 const RETRIEVED = '2026-12-10T09:00:00Z'
@@ -24,15 +31,106 @@ change_weekly,2026-12-03,0.0,-0.05,-0.05,-0.05,0.0,0.0,0.0,0.0
 level,2026-12-10,2.05,2.50,2.10,2.00,1.99,2.05,2.10,2.15
 `
 
-const NZ_CSV = `"Week","Date","Fuel","Variable","Value","Unit","Status"
-"2026w47",2026-11-20,"Diesel","Board price",180.1,"NZD c/L","Final"
-"2026w47",2026-11-20,"Diesel","Adjusted retail price",182.5,"NZD c/L","Final"
-"2026w47",2026-11-20,"Regular Petrol","Adjusted retail price",262.9,"NZD c/L","Final"
-"2026w48",2026-11-27,"Diesel","Adjusted retail price",184.9,"NZD c/L","Provisional"
-"2026w48",2026-11-27,"Regular Petrol","Adjusted retail price",264.4,"NZD c/L","Final"
-"2026w48",2026-11-27,"Premium Petrol 95R","Adjusted retail price",294.9,"NZD c/L","Final"
-"2026w49",2026-12-04,"NA","Dubai crude price",72,"USD/bbl","Final"
-`
+/**
+ * Build a real XLSX in the test.
+ *
+ * Entries are stored rather than deflated, which keeps the test free of a compressor while
+ * still exercising the parts that matter: the zip directory, the local headers, shared
+ * strings, column references that skip cells, and the namespace prefix Excel writes.
+ */
+function xlsx(sheets: string[][], options: { prefix?: string; shared?: string[] } = {}): Uint8Array {
+  const prefix = options.prefix ?? ''
+  const tag = (name: string) => (prefix ? `${prefix}:${name}` : name)
+  const escape = (text: string) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+  const column = (index: number) => {
+    let name = ''
+    let rest = index + 1
+    while (rest > 0) {
+      const digit = (rest - 1) % 26
+      name = String.fromCharCode(65 + digit) + name
+      rest = Math.floor((rest - 1) / 26)
+    }
+    return name
+  }
+
+  const shared = options.shared
+  const body = sheets
+    .map((row, rowIndex) => {
+      const cells = row
+        .map((cell, cellIndex) => {
+          const reference = `${column(cellIndex)}${rowIndex + 1}`
+          const numeric = /^-?[0-9.]+$/.test(cell)
+          if (numeric) return `<${tag('c')} r="${reference}"><${tag('v')}>${cell}</${tag('v')}></${tag('c')}>`
+          const position = shared ? shared.indexOf(cell) : -1
+          if (position >= 0)
+            return `<${tag('c')} r="${reference}" t="s"><${tag('v')}>${position}</${tag('v')}></${tag('c')}>`
+          return `<${tag('c')} r="${reference}" t="inlineStr"><${tag('is')}><${tag('t')}>${escape(cell)}</${tag('t')}></${tag('is')}></${tag('c')}>`
+        })
+        .join('')
+      return `<${tag('row')} r="${rowIndex + 1}">${cells}</${tag('row')}>`
+    })
+    .join('')
+
+  const xmlns = `http://schemas.openxmlformats.org/spreadsheetml/2006/main`
+  const sheet = `<?xml version="1.0" encoding="UTF-8"?><${tag('worksheet')} xmlns${prefix ? `:${prefix}` : ''}="${xmlns}"><${tag('sheetData')}>${body}</${tag('sheetData')}></${tag('worksheet')}>`
+  const strings = shared
+    ? `<?xml version="1.0" encoding="UTF-8"?><${tag('sst')} xmlns${prefix ? `:${prefix}` : ''}="${xmlns}">${shared
+        .map((text) => `<${tag('si')}><${tag('t')}>${escape(text)}</${tag('t')}></${tag('si')}>`)
+        .join('')}</${tag('sst')}>`
+    : null
+
+  const files: Array<[string, string]> = [['xl/worksheets/sheet1.xml', sheet]]
+  if (strings) files.push(['xl/sharedStrings.xml', strings])
+
+  const chunks: number[] = []
+  const central: number[] = []
+  const u16 = (value: number) => [value & 0xff, (value >> 8) & 0xff]
+  const u32 = (value: number) => [value & 0xff, (value >> 8) & 0xff, (value >> 16) & 0xff, (value >> 24) & 0xff]
+
+  for (const [name, text] of files) {
+    const data = Array.from(new TextEncoder().encode(text))
+    const offset = chunks.length
+    const encoded = Array.from(new TextEncoder().encode(name))
+    chunks.push(
+      ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(data.length), ...u32(data.length),
+      ...u16(encoded.length), ...u16(0), ...encoded, ...data,
+    )
+    central.push(
+      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(data.length), ...u32(data.length),
+      ...u16(encoded.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset),
+      ...encoded,
+    )
+  }
+
+  const directoryOffset = chunks.length
+  return new Uint8Array([
+    ...chunks,
+    ...central,
+    ...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length),
+    ...u32(central.length), ...u32(directoryOffset), ...u16(0),
+  ])
+}
+
+/** The Commission's headings, with a cost column sitting next to each retail column. */
+const NZ_HEADER = [
+  'Date',
+  'Retail price (91) (cents per litre, CPL)',
+  'Refined cost (14-day average) (cents per litre, CPL)',
+  'Retail price (95) (cents per litre, CPL)',
+  'Retail price (Diesel) (cents per litre, CPL)',
+]
+
+const NZ_SHEET = [
+  ['Fuel price monitoring - data to 24 November 2026'],
+  NZ_HEADER,
+  ['2026-07-18', '295', '240', '315', '245'],
+  ['2026-11-10', '330', '300', '360', '290'],
+  ['2026-11-24', '325', '252', '345', '295'],
+]
 
 function byFuel(rows: SourceObservation[]): Record<string, SourceObservation> {
   const out: Record<string, SourceObservation> = {}
@@ -81,50 +179,97 @@ describe('Malaysia, from the government open-data file', () => {
   })
 })
 
-describe('New Zealand, from the MBIE weekly table', () => {
-  const rows = byFuel(newZealand(NZ_CSV, RETRIEVED))
+describe('New Zealand, from the Commerce Commission spreadsheet', () => {
+  const rows = byFuel(newZealand(NZ_SHEET, RETRIEVED, '2026-11-24'))
 
-  it('takes the newest week for each fuel and converts cents to dollars', () => {
-    expect(rows.petrol_regular.price).toBeCloseTo(2.644, 3)
-    expect(rows.petrol_premium.price).toBeCloseTo(2.949, 3)
-    expect(rows.diesel.price).toBeCloseTo(1.849, 3)
+  it('reads the newest day, converts cents to dollars, and keeps the three fuels', () => {
+    expect(rows.petrol_regular.price).toBeCloseTo(3.25, 4)
+    expect(rows.petrol_premium.price).toBeCloseTo(3.45, 4)
+    expect(rows.diesel.price).toBeCloseTo(2.95, 4)
     for (const row of Object.values(rows)) {
       expect(row.currency).toBe('NZD')
       expect(row.unit).toBe('litre')
       expect(row.pricePerLitre).toBeCloseTo(row.price, 6)
+      expect(row.observedAt).toBe('2026-11-24T00:00:00.000Z')
     }
   })
 
-  it('reads the retail price, never the board price', () => {
-    // 180.1 is the board price for the same week; 184.9 is the newest retail figure.
-    expect(rows.diesel.price).not.toBeCloseTo(1.801, 3)
-    expect(rows.diesel.effectiveDate).toBe('2026-11-27')
+  it('never reads the refined cost column as a retail price', () => {
+    // 252 is the 14-day refined cost for the same day and sits directly beside the price.
+    expect(rows.petrol_regular.price).not.toBeCloseTo(2.52, 4)
+    expect(rows.petrol_regular.grade).toContain('national mean')
   })
 
-  it('ignores rows that are not a fuel price at all', () => {
-    expect(Object.keys(rows).sort()).toEqual(['diesel', 'petrol_premium', 'petrol_regular'])
-  })
-
-  it('is a national average published by a government, not a regulated price', () => {
-    expect(NZ_MBIE_META.category).toBe('B')
-    expect(NZ_MBIE_META.tier).toBe(2)
+  it('is a national average published by a regulator, not a price anyone is obliged to charge', () => {
+    expect(NZ_COMCOM_META.category).toBe('B')
+    expect(NZ_COMCOM_META.tier).toBe(2)
     expect(rows.petrol_regular.definition).toBe('national_average')
-    // The figure is published by a ministry, but it is an average of what importers
-    // charge, so it must not be able to win a conflict against a regulated price.
-    expect(NZ_MBIE_META.official).toBe(false)
+    expect(NZ_COMCOM_META.official).toBe(false)
+  })
+
+  it('refuses a layout it cannot identify instead of guessing at columns', () => {
+    expect(() => newZealand([['Something else'], ['1', '2', '3']], RETRIEVED, null)).toThrow(
+      /unrecognised sheet layout/,
+    )
+  })
+
+  it('finds the newest spreadsheet linked from the reports page', () => {
+    const page = `
+      <a href="/assets/Uploads/Fuel-price-monitoring-Data-to-12-November-2026.xlsx">old</a>
+      <a href="/assets/Uploads/Fuel-price-monitoring-Data-to-24-November-2026.xlsx">new</a>
+      <a href="/assets/Uploads/Fuel-price-monitoring-20-August-2026.pdf">pdf</a>`
+    const file = newestFile(page)
+    expect(file?.day).toBe('2026-11-24')
+    expect(file?.url).toBe(
+      'https://www.comcom.govt.nz/assets/Uploads/Fuel-price-monitoring-Data-to-24-November-2026.xlsx',
+    )
+    expect(newestFile('<a href="/nothing-here.pdf">x</a>')).toBeNull()
+  })
+
+  it('reads the day out of the file name rather than trusting the clock', () => {
+    expect(dayFromFileName('Fuel-price-monitoring-Data-to-24-November-2026')).toBe('2026-11-24')
+    expect(dayFromFileName('Fuel-price-monitoring-Data-to-1-May-2027')).toBe('2027-05-01')
+  })
+})
+
+describe('reading a spreadsheet', () => {
+  it('reads an XLSX written with a namespace prefix and skipped cells', async () => {
+    const rows = await readXlsx(
+      xlsx(
+        [
+          ['Date', '', 'Retail price (91)'],
+          ['2026-11-24', '', '325'],
+        ],
+        { prefix: 'x' },
+      ),
+    )
+    expect(rows[0]).toEqual(['Date', '', 'Retail price (91)'])
+    // A cell reference of C2 lands in column 3, so the gap stays a gap.
+    expect(rows[1]).toEqual(['2026-11-24', '', '325'])
+  })
+
+  it('reads shared strings, which is how Excel stores the headings', async () => {
+    const rows = await readXlsx(xlsx([['Date', 'Price'], ['2026-11-24', '325']], { shared: ['Date', 'Price'] }))
+    expect(rows[0]).toEqual(['Date', 'Price'])
+  })
+
+  it('turns an Excel date serial into the day it stands for', () => {
+    expect(excelDay('46350')).toBe('2026-11-24')
+    expect(excelDay('Date')).toBeNull()
+    expect(excelDay('12')).toBeNull()
   })
 })
 
 describe('routing a country to its sources', () => {
-  it('sends Malaysia to the government file first and New Zealand to MBIE', () => {
+  it('sends Malaysia to the government file first and New Zealand to the Commission', () => {
     expect(providersForCountry('MY')[0].meta.id).toBe('my-data-gov')
-    expect(providersForCountry('NZ')[0].meta.id).toBe('nz-mbie')
+    expect(providersForCountry('NZ')[0].meta.id).toBe('nz-comcom')
   })
 
   it('does not run a country-specific source for a country it does not cover', () => {
     const ids = providersForCountry('DE').map((provider) => provider.meta.id)
     expect(ids).not.toContain('my-data-gov')
-    expect(ids).not.toContain('nz-mbie')
+    expect(ids).not.toContain('nz-comcom')
     // The worldwide aggregator still answers, because that is the only thing it is for.
     expect(ids).toContain('openvan')
   })

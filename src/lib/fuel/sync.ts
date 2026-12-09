@@ -27,8 +27,8 @@ import type { Provider, ProviderContext } from './providers/types.js'
 import type { FuelStore, UsdConverter } from './store/types.js'
 import { enabledProviders, providersForCountry } from './providers/index.js'
 import { collectNewest } from '../rate-source.js'
-import { serverGetJson, serverGetText } from '../rate-http.js'
-import type { GetJson, GetText } from './providers/types.js'
+import { serverGetBytes, serverGetJson, serverGetText } from '../rate-http.js'
+import type { GetBytes, GetJson, GetText } from './providers/types.js'
 
 const LOCK_KEY = 'fuel-sync'
 const LOCK_TTL_MS = 90_000
@@ -188,6 +188,7 @@ export type SyncOptions = {
   providers?: Provider[]
   getJson?: GetJson
   getText?: GetText
+  getBytes?: GetBytes
 }
 
 /**
@@ -283,6 +284,7 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
   // Government CSVs are large — New Zealand's weekly table is a couple of megabytes — so
   // the text deadline is shorter than the JSON one. Half a table is worse than none.
   const getText = options.getText ?? serverGetText(TEXT_TIMEOUT_MS)
+  const getBytes = options.getBytes ?? serverGetBytes(TEXT_TIMEOUT_MS)
   const country = options.country?.toUpperCase()
 
   const candidates = options.providers ?? (country ? providersForCountry(country) : enabledProviders())
@@ -332,6 +334,7 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
             today: new Date(now).toISOString().slice(0, 10),
             getJson,
             getText,
+            getBytes,
           }
           const work =
             country && provider.fetchCountry

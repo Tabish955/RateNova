@@ -259,7 +259,7 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     // corroborators, then the worldwide aggregator that covers everything else.
     expect(body.data.providers.map((provider: any) => provider.id)).toEqual([
       'my-data-gov',
-      'nz-mbie',
+      'nz-comcom',
       'oilprices-pk',
       'autoones-pk',
       'openvan',

@@ -88,6 +88,33 @@ export function serverGetText(timeoutMs: number): (url: string, signal?: AbortSi
   }
 }
 
+/**
+ * The same request as `serverGetText`, for the files published as spreadsheets.
+ *
+ * Separate from the text version rather than a flag on it, because a caller that asks for
+ * bytes is going to hand them to a parser and should have to say so.
+ */
+export function serverGetBytes(timeoutMs: number): (url: string, signal?: AbortSignal) => Promise<Uint8Array> {
+  return async (url, signal) => {
+    const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined
+    const deadline =
+      signal && timeout && typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([signal, timeout])
+        : signal ?? timeout
+
+    const response = await fetch(url, {
+      signal: deadline,
+      headers: {
+        Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream;q=0.9, */*;q=0.5',
+        'User-Agent': 'RateNova/1.0 (+https://ratenova.vercel.app/method)',
+      },
+      cache: 'no-store',
+    })
+    if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
+    return new Uint8Array(await response.arrayBuffer())
+  }
+}
+
 /** Vercel exports the deployed commit; read without importing Node types. */
 export function commitStamp(): string {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
