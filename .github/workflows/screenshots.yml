@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/screenshots.yml'
       - 'scripts/capture-screenshots.mjs'
+      - 'scripts/check-bulletin.mjs'
 
 permissions:
   contents: read
@@ -31,6 +32,11 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+
+      # The one check that cannot run in a sandbox without internet: the live bulletin,
+      # read by the parser production uses. A fixture is a promise; this is the proof.
+      - name: Read the live EU bulletin
+        run: node --experimental-strip-types scripts/check-bulletin.mjs
 
       - name: Capture
         run: node scripts/capture-screenshots.mjs
