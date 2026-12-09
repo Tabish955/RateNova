@@ -9,7 +9,7 @@
 <<<<<<< HEAD
 [![Tests](https://img.shields.io/badge/tests-276%20passing-0c5c46?style=flat-square)](#run-it)
 =======
-[![Tests](https://img.shields.io/badge/tests-273%20passing-0c5c46?style=flat-square)](#run-it)
+[![Tests](https://img.shields.io/badge/tests-276%20passing-0c5c46?style=flat-square)](#run-it)
 >>>>>>> origin/main
 [![Bundle](https://img.shields.io/badge/bundle-133%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
@@ -73,7 +73,7 @@ npm run preview    # serve the build
 <<<<<<< HEAD
 npm test           # 276 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 =======
-npm test           # 273 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
+npm test           # 276 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 >>>>>>> origin/main
 ```
 
