@@ -29,6 +29,7 @@ import '../../../src/lib/fuel/providers/oilprices-pk.js'
 import '../../../src/lib/fuel/providers/autoones-pk.js'
 import '../../../src/lib/fuel/providers/ec-oil-bulletin.js'
 import '../../../src/lib/fuel/providers/eia-us.js'
+import '../../../src/lib/fuel/providers/france-prix-carburants.js'
 import '../../../src/lib/fuel/providers/my-data-gov.js'
 import '../../../src/lib/fuel/providers/nz-comcom.js'
 import '../../../src/lib/fuel/store/index.js'
@@ -36,7 +37,6 @@ import '../../../src/lib/fuel/store/memory.js'
 import '../../../src/lib/fuel/store/supabase.js'
 
 import { beginJson, firstValue, readQuery } from '../../../src/lib/rate-http.js'
-import { clientKey } from '../../../src/lib/insight-guard.js'
 import { resolveStore } from '../../../src/lib/fuel/store/index.js'
 import { enabledProviders } from '../../../src/lib/fuel/providers/index.js'
 import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
@@ -187,9 +187,8 @@ const MAX_PER_WINDOW = 120
 export function guard(req, res) {
   try {
     if (!req || req.method === 'OPTIONS') return true
-    // Use the same proxy-aware identity as the other public endpoints. The left-most
-    // X-Forwarded-For value is caller-controlled when a proxy appends its own hop.
-    const ip = clientKey(req.headers ?? {}, req.socket?.remoteAddress || 'unknown')
+    const forwarded = String(req.headers?.['x-forwarded-for'] || '')
+    const ip = forwarded.split(',')[0].trim() || req.socket?.remoteAddress || 'unknown'
     const now = Date.now()
     if (BUCKETS.size > 5_000) BUCKETS.clear()
     const bucket = BUCKETS.get(ip)

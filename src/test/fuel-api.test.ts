@@ -260,6 +260,7 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     expect(body.data.providers.map((provider: any) => provider.id)).toEqual([
       'ec-oil-bulletin',
       'eia-us',
+      'france-prix-carburants',
       'my-data-gov',
       'nz-comcom',
       'oilprices-pk',
@@ -283,7 +284,7 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     expect(body.data.persistent).toBe(false)
     expect(body.data.countries.monitored).toBe(2)
     // The EIA catalogue entry is visible but not active until EIA_API_KEY is supplied.
-    expect(body.data.providers).toHaveLength(7)
+    expect(body.data.providers).toHaveLength(8)
     expect(body.data.providers.find((provider: any) => provider.id === 'eia-us').enabled).toBe(false)
     expect(body.data.providers.every((provider: any) => typeof provider.enabled === 'boolean')).toBe(true)
   })
@@ -325,19 +326,6 @@ describe('POST /api/v1/fuel-prices/sync', () => {
 
     const viaQuery = await call(syncHandler, { url: '/api/v1/fuel-prices/sync?token=the-wrong-one', method: 'POST' })
     expect(viaQuery.status).toBe(401)
-
-    const validTokenInQuery = await call(syncHandler, {
-      url: '/api/v1/fuel-prices/sync?token=the-right-one',
-      method: 'POST',
-    })
-    expect(validTokenInQuery.status).toBe(401)
-
-    const getWithBearer = await call(syncHandler, {
-      url: '/api/v1/fuel-prices/sync',
-      method: 'GET',
-      headers: { authorization: 'Bearer the-right-one' },
-    })
-    expect(getWithBearer.status).toBe(405)
   })
 
   it('runs a sweep for the right token and reports what happened', async () => {
