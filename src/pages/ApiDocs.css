@@ -75,6 +75,9 @@
   body, .site { background: #fff !important; color: #111 !important; }
   .masthead, .ticker, .footer, .command-palette, .no-print { display: none !important; }
   .main { width: 100% !important; max-width: none !important; padding: 0 !important; }
+  .api-docs,
+  .api-docs * { visibility: visible !important; }
+  .print-slip { display: none !important; }
   .api-docs { max-width: none; padding: 0; }
   .api-hero { margin: 0; padding: 0 0 16px; border: 0; border-bottom: 1px solid #aaa; background: #fff !important; }
   .api-section { break-inside: avoid; padding: 18px 0; }
