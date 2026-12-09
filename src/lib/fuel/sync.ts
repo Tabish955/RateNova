@@ -33,8 +33,18 @@ import type { GetJson, GetText } from './providers/types.js'
 const LOCK_KEY = 'fuel-sync'
 const LOCK_TTL_MS = 90_000
 const FETCH_TIMEOUT_MS = 9_000
+/**
+ * How long one provider may hold up a sweep.
+ *
+ * Providers run together, so before this a single endpoint that accepted a connection and
+ * then said nothing held the whole sweep open until the platform killed the function —
+ * taking the providers that had already finished down with it, because none of them had
+ * written its ledger row yet. A provider that cannot answer in twelve seconds is a
+ * provider with an outage, and an outage is something to record, not something to wait on.
+ */
+const PROVIDER_TIMEOUT_MS = 12_000
 /** A government CSV: New Zealand's is 2.8 MB, and a slow mirror should still finish. */
-const TEXT_TIMEOUT_MS = 20_000
+const TEXT_TIMEOUT_MS = 12_000
 const USD_TTL_MS = 30 * 60 * 1000
 /** Failure backoff: 2, 4, 8 … minutes, capped at an hour. */
 const BACKOFF_BASE_MS = 2 * 60 * 1000
@@ -242,6 +252,30 @@ async function backfillHistory(providers: Provider[], store: FuelStore, ctx: Pro
   return inserted
 }
 
+/**
+ * Resolve with the provider's observations, or reject when it misses its deadline.
+ *
+ * The losing promise is left to settle on its own: the sweep is a request handler, and
+ * cancelling a fetch mid-flight buys nothing that the deadline has not already bought.
+ */
+function withDeadline<T>(work: Promise<T>, id: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${id} did not answer within ${PROVIDER_TIMEOUT_MS / 1000}s`))
+    }, PROVIDER_TIMEOUT_MS)
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (failure) => {
+        clearTimeout(timer)
+        reject(failure)
+      },
+    )
+  })
+}
+
 async function execute(options: SyncOptions): Promise<SyncOutcome> {
   const now = options.now ?? Date.now()
   const store = options.store
@@ -293,20 +327,17 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
         let unchanged = 0
 
         try {
-          observations =
+          const context = {
+            now,
+            today: new Date(now).toISOString().slice(0, 10),
+            getJson,
+            getText,
+          }
+          const work =
             country && provider.fetchCountry
-              ? await provider.fetchCountry(country, {
-                  now,
-                  today: new Date(now).toISOString().slice(0, 10),
-                  getJson,
-                  getText,
-                })
-              : await provider.fetchAll({
-                  now,
-                  today: new Date(now).toISOString().slice(0, 10),
-                  getJson,
-                  getText,
-                })
+              ? provider.fetchCountry(country, context)
+              : provider.fetchAll(context)
+          observations = await withDeadline(work, provider.meta.id)
           if (country && !provider.fetchCountry) {
             observations = observations.filter((row) => row.country === country)
           }
