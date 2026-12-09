@@ -19,6 +19,9 @@ export type GetJson = (url: string, signal?: AbortSignal) => Promise<unknown>
 /** The same, for the CSV and text endpoints governments publish. */
 export type GetText = (url: string, signal?: AbortSignal) => Promise<string>
 
+/** The same, for the files published as spreadsheets: `serverGetBytes` in `rate-http.ts`. */
+export type GetBytes = (url: string, signal?: AbortSignal) => Promise<Uint8Array>
+
 export type ProviderContext = {
   /** Milliseconds since the epoch, from the server clock. */
   now: number
@@ -27,6 +30,8 @@ export type ProviderContext = {
   getJson: GetJson
   /** CSV and plain-text sources. A provider that needs this says so by using it. */
   getText: GetText
+  /** Spreadsheet sources, where there is no CSV alongside. */
+  getBytes?: GetBytes
 }
 
 export type Provider = {
