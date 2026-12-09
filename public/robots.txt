@@ -1,9 +1,42 @@
-# Rate Nova
+# RateNova
 # Public reference data. Everything is meant to be crawled; the API is meant to be
 # quoted. Only the write endpoints and the long-poll are kept out of the index.
 
 User-agent: *
 Allow: /
 Disallow: /api/
+
+# Answer engines are welcome, with the same two rules: read the pages, and quote the
+# date that comes with every figure. An undated rate is the thing this site exists to
+# replace, so a citation without its date is a citation of the wrong number.
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+
+# A short, plain-text brief for models that prefer one file to a crawl:
+# https://ratenova.vercel.app/llms.txt
 
 Sitemap: https://ratenova.vercel.app/sitemap.xml

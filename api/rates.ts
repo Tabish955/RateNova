@@ -42,8 +42,20 @@
 
 import { MIRRORS, collectNewest } from '../src/lib/rate-source.js'
 import { beginJson, commitStamp, firstValue, readQuery, serverGetJson } from '../src/lib/rate-http.js'
+import { allow, clientKey } from '../src/lib/insight-guard.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
+
+/**
+ * What one caller may ask for. The figure changes once a day and the collection
+ * is shared inside the instance, so this is not a traffic valve: it is the
+ * ceiling that stops a script from using the mirrors as its own free proxy.
+ * A person reading the page, even with several tabs open, stays far below it.
+ */
+const READ_POLICY = { burst: 120, burstMs: 60_000, day: 20_000, dayMs: 24 * 60 * 60 * 1000 }
+/** Distinct pairs held in memory at once; a scanner cannot grow this without bound. */
+const COLLECTION_KEYS = 500
+
 /** Vercel's default function limit is 10 s; leave the reply time inside it. */
 const TIMEOUT_MS = 8_000
 
@@ -87,6 +99,10 @@ async function collectShared({ base, today, fresh, getJson }) {
 
   const promise = collectNewest({ base, today, fresh, getJson })
   COLLECTIONS.set(base, { at: now, promise })
+  if (COLLECTIONS.size > COLLECTION_KEYS) {
+    const oldest = COLLECTIONS.keys().next().value
+    if (oldest !== undefined) COLLECTIONS.delete(oldest)
+  }
   promise.catch(() => COLLECTIONS.delete(base))
   return { collected: await promise, at: now }
 }
@@ -104,6 +120,16 @@ export default async function handler(req, res) {
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ error: 'Use GET.' })
+    return
+  }
+
+  const quota = allow(`rates:${clientKey(req.headers ?? {})}`, READ_POLICY)
+  if (!quota.ok) {
+    res.setHeader('Retry-After', String(quota.retryAfter))
+    res.status(429).json({
+      ok: false,
+      error: 'Too many requests. The rate is published once a day; try again in a minute.',
+    })
     return
   }
 

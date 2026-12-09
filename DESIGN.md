@@ -1,4 +1,4 @@
-# ratenova: design direction
+# RateNova: design direction
 
 The name, tagline and asset paths live in `src/lib/brand.ts`.
 
@@ -27,7 +27,7 @@ star where the line is heading.
 - **The star is the only mint in the identity.** On the site the mark is drawn in
   theme tokens: ink tile and paper line in light mode, inverted in dark mode,
   with the spark switching to deep green so it never disappears into a cream tile.
-- **Wordmark is the site's own typeface.** "ratenova" in Newsreader 500, tracking
+- **Wordmark is the site's own typeface.** "RateNova" in Newsreader 500, tracking
   -0.012em, lowercase. `public/logo.svg` carries it as outlines, so the lockup
   never depends on a font being installed; the masthead sets it as live text for
   crisp rendering and accessible selection.

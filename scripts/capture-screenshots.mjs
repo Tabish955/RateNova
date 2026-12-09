@@ -217,7 +217,7 @@ async function socialCard() {
             <path d="M25.4 3.6 26.8 6.9 30.1 8.3 26.8 9.7 25.4 13 24 9.7 20.7 8.3 24 6.9Z" fill="#79C4A6"/>
           </svg>
         </span>
-        <span class="word">ratenova</span>
+        <span class="word">RateNova</span>
       </div>
       <div>
         <div class="eyebrow">Reference rates · 180 countries · Fuel prices</div>

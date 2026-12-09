@@ -33,7 +33,7 @@ flag countries and the set of codes that have a coin mark.
 - **Monochrome coin marks** — 21 logos are a single white or black glyph with no
   badge of their own. They were given a circular backdrop (ink behind white
   glyphs, paper behind dark ones) so they stay legible in both themes.
-- **Metals, unit, monogram** — drawn for ratenova in the same flat, two-tone
+- **Metals, unit, monogram** — drawn for RateNova in the same flat, two-tone
   style as the rest of the sheet.
 
 Neither icon package is a dependency at runtime or in `package.json`: the files

@@ -1,4 +1,4 @@
-/* ratenova: tokens, then base, then components. No colour is used decoratively. */
+/* RateNova: tokens, then base, then components. No colour is used decoratively. */
 
 :root {
   --paper: #f4f0e6;
@@ -1190,6 +1190,23 @@ html {
   color: var(--ink-soft);
   font-size: 0.72rem;
   opacity: 0.85;
+}
+
+/* The space between these two labels and the words inside them is thin enough at
+   0.72rem to disappear beside a date set in tabular figures, so each label carries
+   its own separator. It is drawn, not typed: the line wraps between labels, and a
+   middot at the start of a wrapped line would read as a stray mark. */
+.rate-checked::before,
+.rate-source::before {
+  content: '·';
+  margin-inline-end: 0.5em;
+  color: var(--rule-strong);
+  font-weight: 400;
+}
+
+.rate-checked,
+.rate-source {
+  word-spacing: 0.16em;
 }
 
 .rate-source {

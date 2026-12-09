@@ -23,6 +23,24 @@ const DAY_WINDOW_MS = 24 * 60 * 60 * 1000
 const DAY_LIMIT = 150
 const BUCKET_LIMIT = 2000
 
+/**
+ * A spending policy for one endpoint: a short burst allowance plus a daily
+ * ceiling, counted per address.
+ *
+ * The insight endpoint's numbers stay the defaults, because a token costs money;
+ * the read-only endpoints pass their own, because a call costs one mirror round
+ * trip and their answer is shareable anyway. Every policy is deliberately small
+ * enough to read: a crawler that ignores it is the only caller that notices.
+ */
+export type LimitPolicy = { burst: number; burstMs: number; day: number; dayMs: number }
+
+export const INSIGHT_POLICY: LimitPolicy = {
+  burst: BURST_LIMIT,
+  burstMs: BURST_WINDOW_MS,
+  day: DAY_LIMIT,
+  dayMs: DAY_WINDOW_MS,
+}
+
 const buckets = new Map<string, number[]>()
 
 /**
@@ -60,17 +78,21 @@ export function clientKey(
 }
 
 /** Sliding window: a short burst allowance plus a daily ceiling per address. */
-export function takeToken(key: string, now = Date.now()): { ok: true } | { ok: false; retryAfter: number } {
-  const hits = (buckets.get(key) ?? []).filter((at) => now - at < DAY_WINDOW_MS)
-  const inMinute = hits.filter((at) => now - at < BURST_WINDOW_MS)
+export function allow(
+  key: string,
+  policy: LimitPolicy = INSIGHT_POLICY,
+  now = Date.now(),
+): { ok: true } | { ok: false; retryAfter: number } {
+  const hits = (buckets.get(key) ?? []).filter((at) => now - at < policy.dayMs)
+  const inBurst = hits.filter((at) => now - at < policy.burstMs)
 
-  if (inMinute.length >= BURST_LIMIT) {
-    const oldest = inMinute[0] ?? now
-    return { ok: false, retryAfter: Math.max(1, Math.ceil((BURST_WINDOW_MS - (now - oldest)) / 1000)) }
+  if (inBurst.length >= policy.burst) {
+    const oldest = inBurst[0] ?? now
+    return { ok: false, retryAfter: Math.max(1, Math.ceil((policy.burstMs - (now - oldest)) / 1000)) }
   }
-  if (hits.length >= DAY_LIMIT) {
+  if (hits.length >= policy.day) {
     const oldest = hits[0] ?? now
-    return { ok: false, retryAfter: Math.max(1, Math.ceil((DAY_WINDOW_MS - (now - oldest)) / 1000)) }
+    return { ok: false, retryAfter: Math.max(1, Math.ceil((policy.dayMs - (now - oldest)) / 1000)) }
   }
 
   hits.push(now)
@@ -80,6 +102,11 @@ export function takeToken(key: string, now = Date.now()): { ok: true } | { ok: f
     if (oldestKey !== undefined) buckets.delete(oldestKey)
   }
   return { ok: true }
+}
+
+/** The insight endpoint's own allowance, unchanged in name for its callers. */
+export function takeToken(key: string, now = Date.now()) {
+  return allow(key, INSIGHT_POLICY, now)
 }
 
 /** Drops every counter. Used by the test run. */

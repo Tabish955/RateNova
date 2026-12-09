@@ -1,0 +1,51 @@
+# RateNova
+
+> RateNova is a free, open-source currency converter and national fuel-price reference
+> that states the date behind every figure, names the source it came from, and counts
+> the independent sources that agree. No account, no advertising, no invented "live"
+> rate. Every published number carries the day it is true for.
+
+Canonical: https://ratenova.vercel.app/
+Source: https://github.com/Tabish955/CurrencyConverter
+Licence: MIT
+Contact: https://github.com/Tabish955/CurrencyConverter/security/advisories/new
+
+## What it does
+
+- Converts between 340+ codes — fiat currencies, digital assets, precious metals and
+  units of account — using dated daily reference files rather than a live stream.
+- Publishes national petrol, diesel, kerosene and LPG prices for 180 countries, each
+  with its effective date, its price definition and a verdict on its evidence
+  (*officially verified*, *corroborated*, *single source*, *disputed* or *stale*).
+- Compares mirror sources and shows which ones agreed, so a figure can be traced.
+- Runs entirely in the browser for the converter; the API is read-only and needs no key.
+
+## Pages
+
+- [Converter](https://ratenova.vercel.app/): the two-sided calculator, with the date on the result.
+- [Rates](https://ratenova.vercel.app/rates): the full published table for a given day.
+- [Fuel prices](https://ratenova.vercel.app/fuel-prices): 180 countries, sortable, with evidence.
+- [Method](https://ratenova.vercel.app/method): where every figure comes from, and what is never claimed.
+- [FAQ](https://ratenova.vercel.app/faq): the questions the site is built to answer.
+- [Privacy](https://ratenova.vercel.app/privacy): what is stored (preferences, locally) and what is not.
+- [Terms](https://ratenova.vercel.app/terms): MIT for the code, no warranty for the figures.
+
+## API (read-only, no key, rate limited per address)
+
+- `GET /api/rate?from=USD&to=PKR` — one pair, one figure, its date and its source.
+- `GET /api/rates?base=USD` — the whole table for a base currency.
+- `GET /api/v1/fuel-prices?country=ES` — national prices with evidence.
+- `GET /api/v1/fuel-prices/history/ES` — the recorded changes for one country.
+- `GET /api/v1/fuel-prices/status` — when each source last ran.
+
+Every response states the date it is true for. Please keep that date when quoting.
+
+## How to cite it
+
+> RateNova, "USD → PKR", reference rate dated 2026-12-09,
+> https://ratenova.vercel.app/
+
+## What it will not do
+
+No account, no tracking beyond an anonymous aggregate page count, no rate that is
+pretended to be live, no markup on a mid-market figure, and no number without a date.

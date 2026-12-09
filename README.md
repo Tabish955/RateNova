@@ -1,15 +1,18 @@
 <div align="center">
 
-<img src="docs/screenshots/og-card.png" alt="Rate Nova — every rate, dated. A currency converter and national fuel price reference." width="100%">
+<img src="docs/screenshots/og-card.png" alt="RateNova — every rate, dated. A currency converter and national fuel price reference." width="100%">
 
 <br>
 
-# ratenova
+<h1 align="center">
+  <img src="public/mark.svg" width="52" height="52" alt="The RateNova mark: a mint nova over a rising rate tick, set in an ink tile" align="middle">
+  RateNova
+</h1>
 
 **Every rate, dated.** A currency converter and a national fuel-price reference that puts the date behind every figure, names the source it came from, and counts the independent sources that agree with it.
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
-[![Tests](https://img.shields.io/badge/tests-291%20passing-0c5c46?style=flat-square)](#quality)
+[![Tests](https://img.shields.io/badge/tests-322%20passing-0c5c46?style=flat-square)](#quality)
 [![Bundle](https://img.shields.io/badge/bundle-131%20kB%20gzipped-0c5c46?style=flat-square)](#quality)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
 [![Accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy-in-plain-words)
@@ -179,7 +182,7 @@ npm run dev      # http://localhost:5173
 ```bash
 npm run build    # typecheck, then a production build (~400 kB, 131 kB gzipped)
 npm run preview  # serve the build
-npm test         # 291 tests across 31 files, including a deployment rehearsal
+npm test         # 322 tests across 33 files, including a deployment rehearsal
 ```
 
 `npm run dev` runs the functions in `api/` through a small Vite middleware, so every endpoint can be exercised locally with the same code Vercel runs. With no keys configured the site works end to end: rates come from the public CDN, insights fall back to arithmetic, and fuel prices come from memory or Postgres if you point it there. Copy [`.env.example`](.env.example) to `.env` only if you want the optional pieces.
@@ -226,7 +229,7 @@ The thirteen files under `api/` carry no type annotations and every relative imp
 
 | | |
 | --- | --- |
-| **291 tests**, 31 files | Parsers, XLSX reading, tier resolution, the converter, chart, palette, routing, theme, the fuel API, and a full deployment rehearsal |
+| **322 tests**, 33 files | Parsers, XLSX reading, tier resolution, the converter, chart, palette, routing, theme, the fuel API, the security headers, the CSP hashes, and a full deployment rehearsal |
 | **`tsc --noEmit`** | Strict TypeScript across the app and the libraries behind the functions |
 | **5 runtime dependencies** | React, React DOM, React Router, and two variable fonts. No UI kit, no chart library, no analytics SDK |
 | **~400 kB / 131 kB gzipped** | One entry chunk, one stylesheet, local SVG marks |
@@ -254,7 +257,8 @@ The captures in this repository were taken in a sandbox with no internet, so the
 | --- | --- |
 | [docs/fuel-prices.md](docs/fuel-prices.md) | Providers, licences, caching, the sweep engine and its schedule |
 | [docs/fuel-coverage.md](docs/fuel-coverage.md) | Country-by-country coverage, and what is still missing |
-| [docs/seo.md](docs/seo.md) | Search Console, IndexNow, structured data, and what the code already does |
+| [docs/seo.md](docs/seo.md) | Search Console, IndexNow, structured data, AI crawlers, and what the code already does |
+| [SECURITY.md](SECURITY.md) | Reporting a vulnerability, scope, and the checks the test suite enforces |
 | [DESIGN.md](DESIGN.md) | The design doctrine: palette, type, composition, motion |
 | [sql/fuel-prices.sql](sql/fuel-prices.sql) | The Postgres schema behind the fuel pages |
 | [ops/fuel-cron](ops/fuel-cron) | The Cloudflare Worker that owns the sweep schedule |
@@ -278,7 +282,8 @@ src/
   pages/                Home, Rates, Pair, FuelPrices, FuelCountry, Method, Faq,
                         Sources, Privacy, Terms, NotFound
 public/
-  flags/ (180)  marks/  logo, mark, favicon, social card, manifest, robots
+  flags/ (180)  marks/  logo, mark, favicon, social card, manifest, robots, llms.txt
+  .well-known/security.txt  the disclosure contact, where a scanner looks for it
 scripts/                capture-screenshots.mjs, check-bulletin.mjs
 tests/                  deployment rehearsal, SEO files
 docs/screenshots/       the images in this README
@@ -286,7 +291,7 @@ docs/screenshots/       the images in this README
 
 ## Deploy to Vercel
 
-`vercel.json` states the settings explicitly rather than relying on detection: framework `vite`, install `npm ci`, build `npm run build`, output `dist`, one region, a rewrite of every unknown path to `index.html`, immutable caching for hashed assets, `nosniff`, a referrer policy, `X-Frame-Options: DENY`, a `Permissions-Policy` that turns off camera, microphone, location, payment and USB, and a `Content-Security-Policy-Report-Only` that names every host the page talks to.
+`vercel.json` states the settings explicitly rather than relying on detection: framework `vite`, install `npm ci`, build `npm run build`, output `dist`, one region, a rewrite of every unknown path to `index.html`, immutable caching for hashed assets, `nosniff`, a referrer policy, `X-Frame-Options: DENY`, a `Permissions-Policy` that turns off camera, microphone, location, payment, USB and browsing topics, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and a `Content-Security-Policy-Report-Only` that names every host the page talks to and hashes both inline scripts.
 
 1. Fork or clone, then import the repository in Vercel.
 2. Keep the root directory empty and confirm **Vite**, `npm ci`, `npm run build`, `dist`.
@@ -297,7 +302,18 @@ Any static host works too, as long as unknown paths rewrite to `index.html` — 
 
 ## Privacy in plain words
 
-No accounts, no sign-in, no cookies for preferences (local storage, `rn.` prefix, clearable at any time). The only third party that hears from a visit is Google Analytics 4, for aggregate page counts, disclosed on the [privacy page](https://ratenova.vercel.app/privacy) and named in the CSP. The converter itself sends nothing anywhere: the arithmetic happens in your browser.
+No accounts, no sign-in, no cookies for preferences (local storage, `rn.` prefix, clearable at any time). The only third party that hears from a visit is Google Analytics 4, for aggregate page counts, disclosed on the [privacy page](https://ratenova.vercel.app/privacy) and named in the CSP — and if your browser sends Do Not Track or Global Privacy Control, the tag is never requested at all. The converter itself sends nothing anywhere: the arithmetic happens in your browser.
+
+## Security
+
+There is no account to take over and no payment to divert, which removes most of what usually goes wrong. The rest is written down rather than assumed:
+
+- [SECURITY.md](SECURITY.md) — what is in scope, how to report, and what happens next.
+- [`/.well-known/security.txt`](public/.well-known/security.txt) — the same contact, where a scanner expects to find it.
+- **No secret reaches a browser.** Every key is a server environment variable; `tests/security.test.ts` fails the build if a credential shape appears in `src/`, `api/`, `public/` or `index.html`.
+- **The database is not on the internet.** Postgres has row-level security on, no policies, and no table privileges for `anon`.
+- **Every public read is rate-limited per address**, and the only write endpoint requires a token compared in constant time.
+- **Both inline scripts are pinned by SHA-256** in the Content-Security-Policy, so an injected script cannot run even if it gets into the markup.
 
 If you find a figure that is wrong — or a source that has changed its shape — an issue here is the fastest route to a fix, and a pull request is welcome. The method page says the same thing, in the product: [ratenova.vercel.app/method](https://ratenova.vercel.app/method).
 

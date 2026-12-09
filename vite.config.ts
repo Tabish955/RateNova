@@ -116,6 +116,10 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __COMMIT__: JSON.stringify(commitStamp()) },
     plugins: [react(), apiFunctions()],
+    // Deliberate: a source map in the deployed folder hands a reader the whole
+    // source tree alongside the bundle, and the code is on GitHub anyway — but it
+    // should be read there, next to its tests, not lifted out of a build artifact.
+    build: { sourcemap: false },
     server: {
       host: '0.0.0.0',
       port: 5173,
