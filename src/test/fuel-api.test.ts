@@ -259,6 +259,7 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     // corroborators, then the worldwide aggregator that covers everything else.
     expect(body.data.providers.map((provider: any) => provider.id)).toEqual([
       'ec-oil-bulletin',
+      'eia-us',
       'my-data-gov',
       'nz-comcom',
       'oilprices-pk',
@@ -281,7 +282,9 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     expect(body.data.version).toBeGreaterThan(0)
     expect(body.data.persistent).toBe(false)
     expect(body.data.countries.monitored).toBe(2)
-    expect(body.data.providers).toHaveLength(6)
+    // The EIA catalogue entry is visible but not active until EIA_API_KEY is supplied.
+    expect(body.data.providers).toHaveLength(7)
+    expect(body.data.providers.find((provider: any) => provider.id === 'eia-us').enabled).toBe(false)
     expect(body.data.providers.every((provider: any) => typeof provider.enabled === 'boolean')).toBe(true)
   })
 

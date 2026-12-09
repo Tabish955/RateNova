@@ -37,6 +37,13 @@ Contact: https://github.com/Tabish955/RateNova/security/advisories/new
 - `GET /api/v1/fuel-prices?country=ES` — national prices with evidence.
 - `GET /api/v1/fuel-prices/history/ES` — the recorded changes for one country.
 - `GET /api/v1/fuel-prices/status` — when each source last ran.
+- `GET /api/v1/fuel-prices/types` — supported fuels, source coverage, licences and refresh cadence.
+
+The provider catalogue distinguishes feeds that run without credentials from optional
+sources that require a server-side API key. For example, the U.S. Energy Information
+Administration publishes a free weekly national gasoline and diesel survey; RateNova
+keeps that adapter inactive until the operator configures an EIA key. The key is not
+sent to browsers or included in API responses.
 
 Every response states the date it is true for. Please keep that date when quoting.
 
