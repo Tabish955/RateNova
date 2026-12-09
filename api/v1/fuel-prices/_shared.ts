@@ -182,7 +182,12 @@ export { beginJson, firstValue, readQuery }
  */
 const BUCKETS = new Map()
 const WINDOW_MS = 60_000
-const MAX_PER_WINDOW = 120
+const MAX_PER_WINDOW = 12
+
+/** Clear the in-memory counters between isolated tests. */
+export function resetFuelApiGuard() {
+  BUCKETS.clear()
+}
 
 export function guard(req, res) {
   try {

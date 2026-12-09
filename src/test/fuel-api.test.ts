@@ -11,6 +11,7 @@ import { setStore } from '../lib/fuel/store'
 import { resetQueryCache } from '../lib/fuel/query'
 import { resetSyncState, usdConverter } from '../lib/fuel/sync'
 import type { SourceObservation } from '../lib/fuel/types'
+import { resetFuelApiGuard } from '../../api/v1/fuel-prices/_shared'
 
 /**
  * The public API, called the way a server calls it.
@@ -116,6 +117,7 @@ async function seeded() {
 
 beforeEach(() => {
   // No provider is enabled in this file, so no handler can reach a network.
+  resetFuelApiGuard()
   vi.stubEnv('FUEL_PROVIDERS', 'none')
   vi.stubEnv('FUEL_SYNC_TOKEN', '')
   resetSyncState()

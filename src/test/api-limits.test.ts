@@ -64,7 +64,7 @@ describe('fuel API request identity', () => {
       json: vi.fn(),
     }
 
-    for (let index = 0; index < 120; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       expect(
         fuelApiGuard(
           {
