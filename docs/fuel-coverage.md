@@ -58,9 +58,10 @@ Three distinctions the adapters keep, because the files themselves make them:
   a national mean of crowd-sourced station prices, inclusive of excise, ETS and 15 per cent
   GST, revised retrospectively. It is an official publication of a market average, which is
   exactly the distinction between categories A and B.
-- **The Commission's spreadsheet has two columns per fuel.** Each retail price sits beside
-  a refined cost estimate. Only columns headed as retail prices are read, and a column that
-  says cost, spread, margin or import is refused rather than matched.
+- **The Commission's spreadsheet is a long table, not a wide one.** One row per day and
+  fuel: `DATE | FUEL_TYPE | REFINED_COSTS | RETAIL_PRICES_AVG`. Only the retail column is
+  read; the refined cost on the same row is an input cost and is refused by name. Dates are
+  day/month/year, which is read as written rather than guessed.
 
 ### Why New Zealand changed source
 
@@ -73,16 +74,31 @@ project does.
 
 The Commerce Commission is the fuel regulator under the Fuel Industry Act 2020 and
 publishes the same national picture fortnightly as a 31 KB spreadsheet with no wall in
-front of it. That is the source being read.
+front of it. That is the source being read, and it is live: Regular 91 3.217, Premium 95
+3.403 and diesel 2.954 NZD per litre for 24 November 2026, taken from the workbook's own
+rows and stored with that observation date.
+
+Reading that workbook took four attempts, each one told by the ledger rather than by guess:
+
+| What production said | What it meant |
+| --- | --- |
+| `unrecognised sheet layout, first rows:  |  | 197.4 | 258.7` | The parser expected a wide table; the file is a long one |
+| `no worksheet carried the price table: xl/worksheets/sheet1.xml` | Only one sheet was found, because parts were matched by the name `sheet<n>.xml` |
+| `no worksheet carried the price table: sheet1` | The single sheet did exist; every string in it was empty |
+| `ok: true, records: 3` | The shared-string part was prefixed too, and nothing was resolving strings until that prefix came off |
+
+The workbook prefixes every element with `x:`. Stripping the prefix from the worksheet but
+not from its shared strings made every date, fuel label and heading an empty cell while the
+numbers survived, which looked exactly like a sheet with no table in it.
 
 ## Documented but not integrated
 
 | Source | Country | Category | Why not |
 | --- | --- | --- | --- |
 | OGRA | PK | A | Publishes PDF notices, no machine-readable endpoint. The transcription remains the route. |
-| European Commission Weekly Oil Bulletin | EU | A | XLSX only. Needs a spreadsheet parser before it can be claimed. |
+| European Commission Weekly Oil Bulletin | EU | A | XLSX only. The spreadsheet reader now exists and this is the next source to read. |
 | GOV.UK Fuel Finder | GB | C | Station-level feed behind registration and an API key. A national figure would be ours, calculated and labelled as such. |
-| US EIA | US | A | Official weekly retail series; needs a free API key, which is an account this project does not create on the reader's behalf. |
+| US EIA | US | A | To be read through the weekly XLSX downloads rather than the API, so no key and no account are needed. |
 | Statistics Canada 18-10-0001-01 | CA | A | JSON POST API; monthly, so it can never be presented as a current pump price. |
 | CNE via datos.gob.mx | MX | A | Monthly national averages as downloadable files; CC BY 4.0. |
 | ANP weekly survey | BR | A | National averages inside XLSX survey files. |
@@ -100,7 +116,13 @@ coverage until the code reads it.
 | Countries with a category B source read | 1 (Pakistan) | 2 (Pakistan, New Zealand) |
 | Countries relying on the aggregator alone | 179 | 178 |
 | Sources read on every sweep | 3 | 5 |
-| Sources documented in the registry | 3 | 14 |
+| Sources documented in the registry | 3 | 15 |
+| Sources blocked, with the reason recorded | 0 | 3 (`eia-us`, `uk-fuel-finder`, `nz-mbie`) |
+
+Verified in production on 9 December 2026: `fuel_source_runs` shows `my-data-gov … ok: true,
+records: 3` and `nz-comcom … ok: true, records: 3`; `fuel_prices` holds three current rows
+from each; Malaysia shows `regulated` and `official` with an effective date, New Zealand
+shows `national_average` with an observation date and is stored as `official: false`.
 
 The registry lives in `public.fuel_sources` and is served at
 `/api/v1/fuel-prices/types?registry=1`, rendered at `/sources`. Rows carry the source URL,
