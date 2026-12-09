@@ -57,7 +57,11 @@ import { providerState, runSync } from '../../../src/lib/fuel/sync.js'
  * requester or the cron picks up whatever it did not finish.
  */
 export const LIST_GRACE_MS = 250
-const DETAIL_GRACE_MS = 2_500
+// Raised from 2,500 ms after a government spreadsheet was found taking longer than the
+// old ceiling: the sweep was frozen mid-fetch and wrote nothing, which looked identical to
+// a source that had never been asked. This is a ceiling, not a delay. Providers answer in
+// well under a second, so the usual wait is unchanged.
+const DETAIL_GRACE_MS = 5_500
 const EMPTY_GRACE_MS = 4_000
 
 /**

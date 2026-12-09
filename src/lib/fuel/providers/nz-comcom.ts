@@ -201,15 +201,42 @@ export function toObservations(rows: SheetRows, retrievedAt: string, fallbackDay
   return out
 }
 
+/**
+ * The file found last time, per instance.
+ *
+ * Resolving the newest file costs a page request, and the file changes once a fortnight, so
+ * a sweep a minute later should not pay for the lookup again. A cached name that stops
+ * working is dropped and the page is read once more, which is how a new fortnight is
+ * picked up without waiting for the instance to be replaced.
+ */
+let cached: { url: string; day: string | null } | null = null
+
 export const nzComcom: Provider = {
   meta: NZ_COMCOM_META,
   async fetchAll(ctx: ProviderContext): Promise<SourceObservation[]> {
     const retrievedAt = new Date(ctx.now).toISOString()
-    const page = await ctx.getText(REPORTS)
-    const file = newestFile(page)
-    if (!file) throw new Error('no Fuel-price-monitoring spreadsheet linked from the reports page')
     if (!ctx.getBytes) throw new Error('this build cannot read spreadsheets: getBytes is missing')
-    const bytes = await ctx.getBytes(file.url)
+    const getBytes = ctx.getBytes
+
+    let file = cached
+    let bytes: Uint8Array | null = null
+    if (file) {
+      try {
+        bytes = await getBytes(file.url)
+      } catch {
+        cached = null
+        file = null
+      }
+    }
+
+    if (!file || !bytes) {
+      const page = await ctx.getText(REPORTS)
+      file = newestFile(page)
+      if (!file) throw new Error('no Fuel-price-monitoring spreadsheet linked from the reports page')
+      bytes = await getBytes(file.url)
+      cached = file
+    }
+
     const rows = await readXlsx(bytes)
     return toObservations(rows, retrievedAt, file.day)
   },
