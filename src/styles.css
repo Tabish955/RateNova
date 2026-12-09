@@ -2350,8 +2350,31 @@ html {
   text-underline-offset: 3px;
 }
 
+/* The source column is a column. Without this the label and the first link ran together as
+   "THE RATEOne reference rate a day", which is exactly the kind of thing a screenshot of
+   the real page catches and a hand-written mockup does not. */
+.footer-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.footer-source .label {
+  margin-bottom: 4px;
+}
+
 .footer-source a {
   font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.footer-source a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .footer-small {

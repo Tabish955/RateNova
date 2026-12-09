@@ -109,7 +109,7 @@ repository does about each, including the two that were deliberately refused.
 | Error pages (404, 500) | 404 done: `/anything-else` renders a real page with a way back. A 500 is a server failure the SPA never sees; Vercel answers it, and inventing a client page for it would not help |
 | `robots.txt` | Done: allows everything but `/api/`, points at the sitemap |
 | `sitemap.xml` | Done: generated from the live store, one URL per country |
-| Google Analytics | **Refused, on purpose.** The site promises no analytics in its privacy page, its footer and its README. Adding a tracker to a page that says there is none is worse than having no traffic measurement; Search Console already reports impressions and queries without a script |
+| Google Analytics | **Used, and disclosed.** GA4 measures aggregate page visits only, is named on the privacy page, and is allowed by its own hosts in the report-only CSP. It receives no conversion figures and nothing that identifies a visitor; Search Console still carries the search-side reporting |
 | `_headers` file for Cloudflare Pages | Not applicable: this deploys to Vercel, where the equivalent is `vercel.json` `headers`. The useful half of that idea is kept: preview hosts now send `X-Robots-Tag: noindex` |
 
 ## 6. What not to do

@@ -97,7 +97,7 @@ export function HomePage() {
             </li>
             <li>
               <span className="hero-list-title">Your settings stay local</span>
-              <span>Your pair and pinned codes stay in this browser. There is no account and no analytics.</span>
+              <span>Your pair and pinned codes stay in this browser. There is no account, and the only thing measured is an anonymous page count.</span>
             </li>
           </ul>
         </div>

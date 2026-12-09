@@ -19,7 +19,73 @@ const BASE = (process.env.BASE_URL ?? 'https://ratenova.vercel.app').replace(/\/
 const SHOTS = 'docs/screenshots'
 mkdirSync(SHOTS, { recursive: true })
 
-const browser = await chromium.launch()
+/**
+ * Optional recorded answers, for machines with no internet.
+ *
+ * `FIXTURES=/tmp/fixtures.json` keeps the app answering from a file instead of the
+ * network, which is how these were taken in the sandbox this repository was written in.
+ * The markup, styles, type and interactions are still the real ones; only the numbers
+ * come out of a drawer. Unset it and the same script photographs whatever is deployed.
+ */
+const fixtures = process.env.FIXTURES ? JSON.parse(readFileSync(process.env.FIXTURES, 'utf8')) : null
+
+/**
+ * A recorded day's file for one base currency.
+ *
+ * The history chart is built by asking each mirror for a dated file per day, so a fixture
+ * that answered the same numbers for every date would draw a perfectly flat line and make
+ * the product look like it does nothing. The wobble is derived from the date itself, so it
+ * is stable between runs and the newest day still matches the header exactly.
+ */
+function rateFile(code, day) {
+  const stable = day ? 1 + ((hash(day) % 1000) - 500) / 22_000 : 1
+  const from = fixtures.perUsd[code] ?? 1
+  const table = {}
+  for (const [key, per] of Object.entries(fixtures.perUsd)) {
+    table[key] = Number(((per / from) * stable).toPrecision(10))
+  }
+  return { date: day ?? '2026-12-09', [code]: table }
+}
+
+function hash(text) {
+  let value = 0
+  for (const character of text) value = (value * 31 + character.charCodeAt(0)) % 1_000_003
+  return value
+}
+
+async function answer(route) {
+  const url = new URL(route.request().url())
+  // Only the data routes are recorded: the document, the CSS and the fonts must still come
+  // from the server, or the photograph is of a JSON viewer rather than of the site.
+  const data = url.pathname.startsWith('/api/') || /(jsdelivr\.net|unpkg\.com|currency-api\.pages\.dev)/.test(url.hostname)
+  if (!data) return route.fallback()
+  if (/(googletagmanager|google-analytics)/.test(url.hostname)) return route.abort()
+  const entry = fixtures.fixtures.find((item) => url.href.includes(item.match))
+  if (!entry) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false}' })
+  if (entry.abort) return route.abort()
+  if (entry.rateFile) {
+    const code = /\/currencies\/([a-z]{3})\.json$/.exec(url.pathname)?.[1] ?? 'usd'
+    const day = /(\d{4}-\d{2}-\d{2})/.exec(url.href)?.[1]
+    // Today's own file is the header's number, untouched; earlier days drift a little, so
+    // the thirty-day chart has a shape instead of a dead straight line.
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(rateFile(code, day === '2026-12-09' ? undefined : day)),
+    })
+  }
+  let body = entry.body
+  if (entry.country) {
+    const code = url.pathname.split('/').pop().toUpperCase()
+    body = fixtures.countryView ? fixtures.countryView(code) : body
+  }
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+}
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: process.env.CHROME_PATH ? ['--no-sandbox', '--disable-gpu', '--hide-scrollbars'] : [],
+})
 
 async function open({ width, height, dark = false, scale = 1 }) {
   const context = await browser.newContext({
@@ -31,6 +97,7 @@ async function open({ width, height, dark = false, scale = 1 }) {
     reducedMotion: 'reduce',
   })
   const page = await context.newPage()
+  if (fixtures) await page.route('**/*', answer)
   // The theme is stored, so the dark shot is the site's own dark mode rather than an
   // emulated `prefers-color-scheme` that a saved preference would override.
   if (dark) {
@@ -78,6 +145,7 @@ await shot({ name: 'method.png', path: '/method', height: 1150 })
  */
 async function socialCard() {
   const { context, page } = await open({ width: 1440, height: 980 })
+  if (fixtures) await page.route('**/*', answer)
   await page.goto(`${BASE}/?from=USD&to=PKR&amount=1000`, { waitUntil: 'domcontentloaded' })
   await settle(page)
   const hero = (await page.screenshot({ type: 'png' })).toString('base64')
@@ -132,8 +200,9 @@ async function socialCard() {
     .facts{display:flex;gap:26px;font-size:13.5px;color:#8E8676;letter-spacing:.01em}
     .facts b{display:block;font-size:22px;color:#F1EBDD;font-weight:500;font-family:'CardSerif',Georgia,serif;
       letter-spacing:-.01em;margin-bottom:3px}
-    .right{position:relative;display:grid;place-items:center;padding:56px 56px 56px 8px}
-    .frame{width:100%;border-radius:14px;overflow:hidden;border:1px solid rgba(241,235,221,.13);
+    .right{position:relative;padding:44px 48px 0 0;align-items:start}
+    .frame{width:100%;max-height:548px;border-radius:14px 14px 0 0;overflow:hidden;
+      border:1px solid rgba(241,235,221,.13);border-bottom:0;
       box-shadow:0 30px 70px -30px rgba(0,0,0,.85);background:#F4F0E6}
     .frame img{display:block;width:100%}
     .url{position:absolute;right:56px;bottom:22px;font-size:13px;letter-spacing:.06em;color:#8E8676}
