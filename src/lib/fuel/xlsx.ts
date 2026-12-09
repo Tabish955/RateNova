@@ -150,6 +150,59 @@ function parseSheet(xml: string, shared: string[]): SheetRows {
   return rows
 }
 
+export type NamedSheet = { name: string; rows: SheetRows }
+
+/** The worksheet names in the order the workbook lists them, via its relationships file. */
+async function sheetNames(bytes: Uint8Array, entries: Map<string, Entry>): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  const workbook = entries.get('xl/workbook.xml')
+  const rels = entries.get('xl/_rels/workbook.xml.rels')
+  if (!workbook || !rels) return names
+  const relTargets = new Map<string, string>()
+  const relXml = decoder.decode(await readEntry(bytes, rels))
+  for (const match of relXml.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = /\bId="([^"]+)"/.exec(match[0])?.[1]
+    const target = /\bTarget="([^"]+)"/.exec(match[0])?.[1]
+    if (id && target) relTargets.set(id, target.replace(/^\/?xl\//, '').replace(/^\//, ''))
+  }
+  const workbookXml = decoder.decode(await readEntry(bytes, workbook))
+  for (const match of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
+    const name = /\bname="([^"]*)"/.exec(match[0])?.[1]
+    const rid = /\br:id="([^"]+)"/.exec(match[0])?.[1]
+    const target = rid ? relTargets.get(rid) : undefined
+    if (name && target) names.set(`xl/${target}`, unescape(name))
+  }
+  return names
+}
+
+/**
+ * Read every worksheet in an XLSX file, in the order the workbook lists them.
+ *
+ * More than one is normal: the New Zealand file opens on a sheet of chart numbers and keeps
+ * the dated table on another. A caller that wants the first sheet uses `readXlsx`; a caller
+ * that has to find the table by its headings looks through them all.
+ */
+export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
+  const entries = readDirectory(bytes)
+  const byName = new Map(entries.map((entry) => [entry.name, entry]))
+  const names = await sheetNames(bytes, byName)
+
+  const shared = byName.get('xl/sharedStrings.xml')
+  const sharedStrings = shared ? parseSharedStrings(decoder.decode(await readEntry(bytes, shared))) : []
+
+  const sheets = entries
+    .filter((entry) => /^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name))
+    .sort((a, b) => Number(/(\d+)\.xml$/.exec(a.name)?.[1] ?? 0) - Number(/(\d+)\.xml$/.exec(b.name)?.[1] ?? 0))
+  if (sheets.length === 0) throw new Error('XLSX has no worksheet')
+
+  const out: NamedSheet[] = []
+  for (const sheet of sheets) {
+    const xml = localName(decoder.decode(await readEntry(bytes, sheet)))
+    out.push({ name: names.get(sheet.name) ?? sheet.name, rows: parseSheet(xml, sharedStrings) })
+  }
+  return out
+}
+
 /**
  * Read the first worksheet of an XLSX file.
  *
@@ -157,19 +210,8 @@ function parseSheet(xml: string, shared: string[]): SheetRows {
  * the failure instead of publishing nothing and looking successful.
  */
 export async function readXlsx(bytes: Uint8Array): Promise<SheetRows> {
-  const entries = readDirectory(bytes)
-  const byName = new Map(entries.map((entry) => [entry.name, entry]))
-
-  const sheets = entries
-    .filter((entry) => /^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const sheet = byName.get('xl/worksheets/sheet1.xml') ?? sheets[0]
-  if (!sheet) throw new Error('XLSX has no worksheet')
-
-  const shared = byName.get('xl/sharedStrings.xml')
-  const sharedStrings = shared ? parseSharedStrings(decoder.decode(await readEntry(bytes, shared))) : []
-  const xml = localName(decoder.decode(await readEntry(bytes, sheet)))
-  const rows = parseSheet(xml, sharedStrings)
+  const sheets = await readXlsxSheets(bytes)
+  const rows = sheets[0]?.rows ?? []
   if (rows.length === 0) throw new Error('XLSX worksheet is empty')
   return rows
 }

@@ -5,8 +5,9 @@ import {
   newestFile,
   dayFromFileName,
   NZ_COMCOM_META,
+  nzComcom,
 } from '../lib/fuel/providers/nz-comcom'
-import { readXlsx, excelDay } from '../lib/fuel/xlsx'
+import { readXlsx, readXlsxSheets, excelDay } from '../lib/fuel/xlsx'
 import { providersForCountry, PROVIDER_META } from '../lib/fuel/providers'
 import type { SourceObservation } from '../lib/fuel/types'
 
@@ -38,52 +39,44 @@ level,2026-12-10,2.05,2.50,2.10,2.00,1.99,2.05,2.10,2.15
  * still exercising the parts that matter: the zip directory, the local headers, shared
  * strings, column references that skip cells, and the namespace prefix Excel writes.
  */
-function xlsx(sheets: string[][], options: { prefix?: string; shared?: string[] } = {}): Uint8Array {
-  const prefix = options.prefix ?? ''
+function cellXml(cell: string, reference: string, prefix: string, shared?: string[]): string {
   const tag = (name: string) => (prefix ? `${prefix}:${name}` : name)
-  const escape = (text: string) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  if (/^-?[0-9.]+$/.test(cell)) return `<${tag('c')} r="${reference}"><${tag('v')}>${cell}</${tag('v')}></${tag('c')}>`
+  const position = shared ? shared.indexOf(cell) : -1
+  if (position >= 0)
+    return `<${tag('c')} r="${reference}" t="s"><${tag('v')}>${position}</${tag('v')}></${tag('c')}>`
+  return `<${tag('c')} r="${reference}" t="inlineStr"><${tag('is')}><${tag('t')}>${escape(cell)}</${tag('t')}></${tag('is')}></${tag('c')}>`
+}
 
-  const column = (index: number) => {
-    let name = ''
-    let rest = index + 1
-    while (rest > 0) {
-      const digit = (rest - 1) % 26
-      name = String.fromCharCode(65 + digit) + name
-      rest = Math.floor((rest - 1) / 26)
-    }
-    return name
+function columnName(index: number): string {
+  let name = ''
+  let rest = index + 1
+  while (rest > 0) {
+    const digit = (rest - 1) % 26
+    name = String.fromCharCode(65 + digit) + name
+    rest = Math.floor((rest - 1) / 26)
   }
+  return name
+}
 
-  const shared = options.shared
-  const body = sheets
+function sheetXml(rows: string[][], prefix = '', shared?: string[]): string {
+  const tag = (name: string) => (prefix ? `${prefix}:${name}` : name)
+  const body = rows
     .map((row, rowIndex) => {
       const cells = row
-        .map((cell, cellIndex) => {
-          const reference = `${column(cellIndex)}${rowIndex + 1}`
-          const numeric = /^-?[0-9.]+$/.test(cell)
-          if (numeric) return `<${tag('c')} r="${reference}"><${tag('v')}>${cell}</${tag('v')}></${tag('c')}>`
-          const position = shared ? shared.indexOf(cell) : -1
-          if (position >= 0)
-            return `<${tag('c')} r="${reference}" t="s"><${tag('v')}>${position}</${tag('v')}></${tag('c')}>`
-          return `<${tag('c')} r="${reference}" t="inlineStr"><${tag('is')}><${tag('t')}>${escape(cell)}</${tag('t')}></${tag('is')}></${tag('c')}>`
-        })
+        .map((cell, cellIndex) => cellXml(cell, `${columnName(cellIndex)}${rowIndex + 1}`, prefix, shared))
         .join('')
       return `<${tag('row')} r="${rowIndex + 1}">${cells}</${tag('row')}>`
     })
     .join('')
+  const xmlns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+  const declaration = '<?xml version="1.0" encoding="UTF-8"?>'
+  return `${declaration}<${tag('worksheet')} xmlns${prefix ? `:${prefix}` : ''}="${xmlns}"><${tag('sheetData')}>${body}</${tag('sheetData')}></${tag('worksheet')}>`
+}
 
-  const xmlns = `http://schemas.openxmlformats.org/spreadsheetml/2006/main`
-  const sheet = `<?xml version="1.0" encoding="UTF-8"?><${tag('worksheet')} xmlns${prefix ? `:${prefix}` : ''}="${xmlns}"><${tag('sheetData')}>${body}</${tag('sheetData')}></${tag('worksheet')}>`
-  const strings = shared
-    ? `<?xml version="1.0" encoding="UTF-8"?><${tag('sst')} xmlns${prefix ? `:${prefix}` : ''}="${xmlns}">${shared
-        .map((text) => `<${tag('si')}><${tag('t')}>${escape(text)}</${tag('t')}></${tag('si')}>`)
-        .join('')}</${tag('sst')}>`
-    : null
-
-  const files: Array<[string, string]> = [['xl/worksheets/sheet1.xml', sheet]]
-  if (strings) files.push(['xl/sharedStrings.xml', strings])
-
+/** A zip with stored entries: no compressor, but the same directory a real file has. */
+function zip(files: Array<[string, string]>): Uint8Array {
   const chunks: number[] = []
   const central: number[] = []
   const u16 = (value: number) => [value & 0xff, (value >> 8) & 0xff]
@@ -91,8 +84,8 @@ function xlsx(sheets: string[][], options: { prefix?: string; shared?: string[] 
 
   for (const [name, text] of files) {
     const data = Array.from(new TextEncoder().encode(text))
-    const offset = chunks.length
     const encoded = Array.from(new TextEncoder().encode(name))
+    const offset = chunks.length
     chunks.push(
       ...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
       ...u32(0), ...u32(data.length), ...u32(data.length),
@@ -113,6 +106,46 @@ function xlsx(sheets: string[][], options: { prefix?: string; shared?: string[] 
     ...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length),
     ...u32(central.length), ...u32(directoryOffset), ...u16(0),
   ])
+}
+
+function xlsx(rows: string[][], options: { prefix?: string; shared?: string[] } = {}): Uint8Array {
+  const prefix = options.prefix ?? ''
+  const files: Array<[string, string]> = [['xl/worksheets/sheet1.xml', sheetXml(rows, prefix, options.shared)]]
+  if (options.shared) {
+    const tag = (name: string) => (prefix ? `${prefix}:${name}` : name)
+    const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    files.push([
+      'xl/sharedStrings.xml',
+      `<?xml version="1.0" encoding="UTF-8"?><${tag('sst')} xmlns${prefix ? `:${prefix}` : ''}="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${options.shared
+        .map((text) => `<${tag('si')}><${tag('t')}>${escape(text)}</${tag('t')}></${tag('si')}>`)
+        .join('')}</${tag('sst')}>`,
+    ])
+  }
+  return zip(files)
+}
+
+/** A workbook of several named sheets, wired the way Excel wires them. */
+function xlsxWorkbook(sheets: Array<{ name: string; rows: string[][] }>): Uint8Array {
+  const files: Array<[string, string]> = []
+  const workbookSheets: string[] = []
+  const relationships: string[] = []
+  sheets.forEach((sheet, index) => {
+    const path = `worksheets/sheet${index + 1}.xml`
+    files.push([`xl/${path}`, sheetXml(sheet.rows, '')])
+    workbookSheets.push(`<sheet name="${sheet.name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
+    relationships.push(
+      `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${path}"/>`,
+    )
+  })
+  files.push([
+    'xl/workbook.xml',
+    `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${workbookSheets.join('')}</sheets></workbook>`,
+  ])
+  files.push([
+    'xl/_rels/workbook.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relationships.join('')}</Relationships>`,
+  ])
+  return zip(files)
 }
 
 /** The Commission's real headings and row shape, with blank rows above them. */
@@ -249,6 +282,69 @@ describe('New Zealand, from the Commerce Commission spreadsheet', () => {
   })
 })
 
+describe('fetching the Commission file end to end', () => {
+  const PAGE = '<a href="/assets/Uploads/Fuel-price-monitoring-Data-to-24-November-2026.xlsx">xlsx</a>'
+
+  it('skips the chart sheet and reads the dated table on the sheet after it', async () => {
+    // The published file opens on a sheet of chart numbers with no dates or fuel labels.
+    const bytes = xlsxWorkbook([
+      {
+        name: 'Chart',
+        rows: [
+          ['', '', '197.4', '258.7'],
+          ['', '', '202.7', '275.4'],
+        ],
+      },
+      { name: 'Data', rows: NZ_SHEET },
+    ])
+
+    const out = await nzComcom.fetchAll({
+      now: Date.parse('2026-12-10T00:00:00Z'),
+      today: '2026-12-10',
+      getJson: async () => ({}),
+      getText: async () => PAGE,
+      getBytes: async () => bytes,
+    })
+
+    const rows = byFuel(out)
+    expect(rows.petrol_regular.price).toBeCloseTo(3.25, 4)
+    expect(rows.diesel.price).toBeCloseTo(2.95, 4)
+    expect(rows.diesel.observedAt).toBe('2026-11-24T00:00:00.000Z')
+  })
+
+  it('names the sheets it looked at when none of them holds the table', async () => {
+    const bytes = xlsxWorkbook([{ name: 'Chart', rows: [['', '', '197.4']] }])
+    await expect(
+      nzComcom.fetchAll({
+        now: Date.parse('2026-12-10T00:00:00Z'),
+        today: '2026-12-10',
+        getJson: async () => ({}),
+        getText: async () => PAGE,
+        getBytes: async () => bytes,
+      }),
+    ).rejects.toThrow(/no worksheet carried the price table: Chart/)
+  })
+
+  it('re-reads the reports page when a remembered file name stops working', async () => {
+    let asked = 0
+    const out = await nzComcom.fetchAll({
+      now: Date.parse('2026-12-10T00:00:00Z'),
+      today: '2026-12-10',
+      getJson: async () => ({}),
+      getText: async () => {
+        asked += 1
+        return PAGE
+      },
+      // The first remembered name 404s, which is how a new fortnight is noticed.
+      getBytes: async () => {
+        throw new Error('Request failed with status 404')
+      },
+    }).catch((error: Error) => error)
+    expect(String(out)).toMatch(/404|no worksheet/)
+    expect(asked).toBeGreaterThan(0)
+  })
+})
+
 describe('reading a spreadsheet', () => {
   it('reads an XLSX written with a namespace prefix and skipped cells', async () => {
     const rows = await readXlsx(
@@ -263,6 +359,16 @@ describe('reading a spreadsheet', () => {
     expect(rows[0]).toEqual(['Date', '', 'Retail price (91)'])
     // A cell reference of C2 lands in column 3, so the gap stays a gap.
     expect(rows[1]).toEqual(['2026-11-24', '', '325'])
+  })
+
+  it('names the sheets it found', async () => {
+    const sheets = await readXlsxSheets(
+      xlsxWorkbook([
+        { name: 'Chart', rows: [['a']] },
+        { name: 'Data', rows: [['b']] },
+      ]),
+    )
+    expect(sheets.map((sheet) => sheet.name)).toEqual(['Chart', 'Data'])
   })
 
   it('reads shared strings, which is how Excel stores the headings', async () => {

@@ -29,7 +29,7 @@
 import type { Provider, ProviderContext } from './types.js'
 import type { SourceMeta, SourceObservation } from '../types.js'
 import { countryName } from '../countries.js'
-import { excelDay, readXlsx, type SheetRows } from '../xlsx.js'
+import { excelDay, readXlsxSheets, type SheetRows } from '../xlsx.js'
 
 const REPORTS = 'https://www.comcom.govt.nz/regulated-industries/fuel/quarterly-monitoring-reports/'
 const ASSET_ROOT = 'https://www.comcom.govt.nz'
@@ -250,7 +250,19 @@ export const nzComcom: Provider = {
       cached = file
     }
 
-    const rows = await readXlsx(bytes)
-    return toObservations(rows, retrievedAt, file.day)
+    const sheets = await readXlsxSheets(bytes)
+    // The file opens on a sheet of chart numbers; the dated table is on another one. The
+    // sheet that has the headings is the sheet, wherever it happens to sit.
+    const tried: string[] = []
+    for (const sheet of sheets) {
+      if (!findLayout(sheet.rows)) {
+        tried.push(sheet.name)
+        continue
+      }
+      const observations = toObservations(sheet.rows, retrievedAt, file.day)
+      if (observations.length > 0) return observations
+      tried.push(`${sheet.name} (no priced rows)`)
+    }
+    throw new Error(`no worksheet carried the price table: ${tried.join(', ') || 'none found'}`)
   },
 }
