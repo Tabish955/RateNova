@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screenshots/og-card.png" alt="RateNova — every rate, dated. A currency converter and national fuel price reference." width="100%">
+<img src="public/og.png" alt="RateNova — every rate, dated. A currency converter and national fuel price reference." width="100%">
 
 <br>
 
@@ -33,36 +33,10 @@ Most converters show you a number and hope you do not ask when it was true. This
 - **Six providers**, including the European Commission's Weekly Oil Bulletin for all 27 member states, Malaysia's Ministry of Finance, and New Zealand's Commerce Commission.
 - **No accounts, no markup, no invented quote.** Preferences stay in your browser; the only thing that reaches a third party is an anonymous aggregate page count, disclosed on the [privacy page](https://ratenova.vercel.app/privacy).
 
-> [!NOTE]
-> The screenshots below are not mockups. They are photographs of this repository's build, taken by a real browser with [Playwright](https://playwright.dev). See [how they are made](#the-screenshots-are-real).
-
-<br>
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/home-light.png" alt="The converter: 1,000 US dollars converts to 281,420 Pakistani rupees at the 9 December 2026 reference rate"><br><sub><b>The desk.</b> Both sides editable, the date attached to the result, and the raw rate one click away.</sub></td>
-<td width="50%"><img src="docs/screenshots/home-dark.png" alt="The same converter in dark mode"><br><sub><b>The same page at night.</b> One token set, two themes, no second stylesheet.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/rates.png" alt="The rate sheet: sortable rows, one per currency, with inverse rates"><br><sub><b>The rate sheet.</b> Sortable, searchable, downloadable as CSV, with the inverse rate beside every row.</sub></td>
-<td><img src="docs/screenshots/fuel-prices.png" alt="Fuel prices by country, with evidence badges"><br><sub><b>Fuel, by country.</b> One row per country, the fuels it publishes, and how sure we are.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/fuel-country.png" alt="Spain: petrol at 1.497 euros per litre, officially verified, with a 90 day chart"><br><sub><b>One country, in full.</b> Every grade it publishes, with history, confidence and the evidence behind it.</sub></td>
-<td><img src="docs/screenshots/method.png" alt="The method page, including the open source section"><br><sub><b>The method.</b> Where each figure comes from, what it is not, and the licence it is used under.</sub></td>
-</tr>
-</table>
-
-<div align="center">
-<img src="docs/screenshots/home-mobile.png" alt="The converter on a phone" width="360">
-<br><sub><b>390 × 844.</b> The same page on the device most people will actually use.</sub>
-</div>
-
----
 
 ## Contents
 
-[What it does](#what-it-does) · [Fuel prices](#fuel-prices-and-the-evidence-behind-them) · [The API](#the-api) · [Run it locally](#run-it-locally) · [How it works](#how-it-works) · [Quality](#quality) · [The screenshots are real](#the-screenshots-are-real) · [Docs](#documentation) · [Deploy](#deploy-to-vercel) · [Licence](#licence-and-credits)
+[What it does](#what-it-does) · [Fuel prices](#fuel-prices-and-the-evidence-behind-them) · [The API](#the-api) · [Run it locally](#run-it-locally) · [How it works](#how-it-works) · [Quality](#quality) · [Project references](#project-references) · [Deploy](#deploy-to-vercel) · [Licence](#licence-and-credits)
 
 ---
 
@@ -121,7 +95,7 @@ National prices are harder than exchange rates, because a country's price is a c
 | **AutoOnes** | Pakistan | B | Corroboration only: its effective dates have been seen to disagree with its own stamp |
 | **OpenVan.camp** | 170+ countries, globally | E | An aggregator that names its own sources per country, which we keep in the record |
 
-Category **A** is a government or regulator publishing its own figure; **B** is an official figure republished by somebody else; **E** is an aggregator. The tier decides who wins a disagreement, and the rule is written down in [docs/fuel-prices.md](docs/fuel-prices.md).
+Category **A** is a government or regulator publishing its own figure; **B** is an official figure republished by somebody else; **E** is an aggregator. The tier decides which figure leads when sources disagree; the product's [method page](https://ratenova.vercel.app/method) describes the approach.
 
 ### The bulletin was the interesting one
 
@@ -238,32 +212,13 @@ The thirteen files under `api/` carry no type annotations and every relative imp
 
 The suite includes tests that would normally live in a staging environment: the deploy rehearsal above, a check that every file in the fuel library is traced into the bundle (listed or not), and a check that the sitemap and robots files agree with the routes.
 
-## The screenshots are real
+## Project references
 
-[`scripts/capture-screenshots.mjs`](scripts/capture-screenshots.mjs) opens the site in a real browser and photographs it: light and dark, desktop and mobile, the rate sheet, the fuel index, a country page and the method page. The social card in `public/og.png` is composed from that same photograph and the site's own `.woff2` typeface, so a shared link looks like the page behind it.
-
-```bash
-npm install --no-save playwright
-npx playwright install chromium
-node scripts/capture-screenshots.mjs        # against https://ratenova.vercel.app
-BASE_URL=http://localhost:4173 node scripts/capture-screenshots.mjs
-```
-
-The captures in this repository were taken in a sandbox with no internet, so the API answers were replayed from a fixture file (`FIXTURES=/path/to/fixtures.json`). The markup, the styles, the fonts, the interactions and the layout are the real ones; the numbers come out of a drawer. Run the same script with no `FIXTURES` set and it photographs whatever is deployed, live data and all.
-
-## Documentation
-
-| Document | What it covers |
-| --- | --- |
-| [docs/fuel-prices.md](docs/fuel-prices.md) | Providers, licences, caching, the sweep engine and its schedule |
-| [docs/fuel-coverage.md](docs/fuel-coverage.md) | Country-by-country coverage, and what is still missing |
-| [docs/seo.md](docs/seo.md) | Search Console, IndexNow, structured data, AI crawlers, and what the code already does |
-| [SECURITY.md](SECURITY.md) | Reporting a vulnerability, scope, and the checks the test suite enforces |
-| [docs/announcement.md](docs/announcement.md) | The open-sourcing post, in three lengths, for wherever this gets shared |
-| [DESIGN.md](DESIGN.md) | The design doctrine: palette, type, composition, motion |
-| [sql/fuel-prices.sql](sql/fuel-prices.sql) | The Postgres schema behind the fuel pages |
-| [ops/fuel-cron](ops/fuel-cron) | The Cloudflare Worker that owns the sweep schedule |
-| [public/marks/README.md](public/marks/README.md) | Where every flag and coin mark comes from |
+- [SECURITY.md](SECURITY.md) — vulnerability reporting and security scope.
+- [DESIGN.md](DESIGN.md) — visual system and interface principles.
+- [sql/fuel-prices.sql](sql/fuel-prices.sql) — the fuel-price database schema.
+- [ops/fuel-cron](ops/fuel-cron) — the scheduled Cloudflare Worker.
+- [public/marks/README.md](public/marks/README.md) — attribution for flag and coin marks.
 
 ## Structure
 
@@ -286,9 +241,7 @@ public/
   flags/ (180)  marks/  logo, mark, favicon, social card, manifest, robots, llms.txt
   .well-known/security.txt  the disclosure contact, where a scanner looks for it
 scripts/                capture-screenshots.mjs, check-bulletin.mjs
-docs/                   seo.md, fuel-prices.md, fuel-coverage.md, announcement.md
 tests/                  deployment rehearsal, SEO files
-docs/screenshots/       the images in this README
 ```
 
 ## Deploy to Vercel
@@ -321,7 +274,7 @@ If you find a figure that is wrong — or a source that has changed its shape �
 
 ## Licence and credits
 
-MIT — see [LICENSE](LICENSE). The data belongs to the people who publish it, and each source is used under its own terms, listed on the method page and in [docs/fuel-prices.md](docs/fuel-prices.md).
+MIT — see [LICENSE](LICENSE). The data belongs to the people who publish it, and each source is used under its own terms, listed on the method page as documented on the method page.
 
 Country flags are public-domain artwork from [flag-icons](https://github.com/lipis/flag-icons) (MIT). Coin logos come from [web3icons](https://github.com/0xa3k5/web3icons) (MIT) and [cryptocurrency-icons](https://github.com/spothq/cryptocurrency-icons) (MIT). Metal, unit and monogram marks are drawn for this project. Type is [Newsreader](https://fonts.google.com/specimen/Newsreader) and [Libre Franklin](https://fonts.google.com/specimen/Libre+Franklin), both SIL Open Font License, served locally.
 
