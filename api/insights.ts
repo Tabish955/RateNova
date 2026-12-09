@@ -3,27 +3,6 @@ import { insightStats, localInsight } from '../src/lib/insight-core.js'
 import { buildPrompt, buildRetryPrompt, cleanInsight, insightProblem, sameOpening } from '../src/lib/insight-prompt.js'
 import { MAX_POINTS, clientKey, isCalendarDate, takeToken } from '../src/lib/insight-guard.js'
 
-/**
- * The AI insights endpoint.
- *
- * A Vercel function so the model key never reaches the browser. It takes the
- * pair and the daily points, validates them, computes the window statistics
- * itself, and then asks Groq for two sentences built only from those numbers.
- * The answer is checked before it is shown — if it drifts off the pair, skips
- * the figures or slips into boilerplate, it is asked once more, and after that
- * the arithmetic readout is returned instead. The page therefore always has
- * something true to print, whether or not a model answers.
- *
- * The key is read from the environment and nothing else: GROQ_API_KEY is set
- * in Vercel (Settings → Environment Variables, Production and Preview) and in a
- * local .env file for `npm run dev`. No key is ever written into this file, so
- * nothing secret can be committed, pushed or copied out of the repository.
- *
- * Plain JavaScript syntax only, with `.js` on every relative import — the deployer
- * parses this entrypoint as JavaScript to decide which modules to upload, and a
- * type annotation here would leave the deployed function without `src/lib`. The
- * reasoning is set out at the top of `api/rates.ts`.
- */
 
 /** Everything below is a switch you can leave alone. */
 const GROQ_URL = process.env.GROQ_API_URL || 'https://api.groq.com/openai/v1/chat/completions'
@@ -33,13 +12,7 @@ const TIMEOUT = 12000
 const CACHE_TTL = 10 * 60 * 1000
 const CACHE_LIMIT = 300
 
-/*
- * Shapes, spelled out because this file carries no TypeScript:
- *
- *   payload:  { base, target, range, points: [{ date, rate }, ...], fresh, variant }
- *             `variant` rotates the shape of the readout; Regenerate sends a new one.
- *   attempt:  { ok: true, text } or { ok: false, reason }
- */
+
 
 const CODE = /^[a-z0-9]{2,12}$/i
 const cache = new Map()
