@@ -12,6 +12,7 @@
  */
 
 import { autoonesPk, AUTOONES_META } from './autoones-pk.js'
+import { ecOilBulletin, EC_OIL_BULLETIN_META } from './ec-oil-bulletin.js'
 import { myDataGov, MY_DATA_GOV_META } from './my-data-gov.js'
 import { nzComcom, NZ_COMCOM_META } from './nz-comcom.js'
 import { oilpricesPk, OILPRICES_META } from './oilprices-pk.js'
@@ -26,9 +27,9 @@ import type { SourceTier } from '../types.js'
  * Malaysia's own open-data file is not going to be outvoted by an aggregator's estimate
  * of the same litre.
  */
-export const ALL_PROVIDERS: Provider[] = [myDataGov, nzComcom, oilpricesPk, autoonesPk, openvan]
+export const ALL_PROVIDERS: Provider[] = [ecOilBulletin, myDataGov, nzComcom, oilpricesPk, autoonesPk, openvan]
 
-export const PROVIDER_META = [MY_DATA_GOV_META, NZ_COMCOM_META, OILPRICES_META, AUTOONES_META, OPENVAN_META]
+export const PROVIDER_META = [EC_OIL_BULLETIN_META, MY_DATA_GOV_META, NZ_COMCOM_META, OILPRICES_META, AUTOONES_META, OPENVAN_META]
 
 function readEnv(): Record<string, string | undefined> {
   const scope = globalThis as unknown as { process?: { env?: Record<string, string | undefined> } }

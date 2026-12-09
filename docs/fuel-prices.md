@@ -71,10 +71,14 @@ Verified live on 8 and 9 December 2026 by fetching each endpoint.
 
 | Provider | Tier | Endpoint | Coverage | Cadence | Licence | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| European Commission Weekly Oil Bulletin | 1 | `energy.ec.europa.eu/document/download/264c2d0f…` (XLSX) | 27 member states: Euro-super 95, automotive gas oil, heating gas oil, LPG motor fuel | Weekly; prices dated the Monday collected, published Thursday | DG Energy; data.europa.eu marks access public, no explicit licence | **Connected** (category A) |
+| data.gov.my | 1 | `storage.data.gov.my/commodities/fuelprice.csv` | Malaysia: RON95, RON97, Peninsular diesel | Weekly | CC BY 4.0 | **Connected** (category A) |
 | OilPrices.pk | 1 | `https://oilprices.pk/api/latest`, `/api/price-history` | Pakistan: petrol, HSD, kerosene, LPG | Within minutes of each OGRA notification | CC BY 4.0, attribution required | **Connected** |
 | AutoOnes | 2 | `https://api2.autoones.com/api/fuel-prices`, `/history` | Pakistan: petrol, diesel | Nightly | Free to use, credit appreciated | **Connected** (corroboration only) |
 | OpenVan.camp | 3 | `https://openvan.camp/api/fuel/prices` (`?country=XX`) | ~160–171 countries | Reported hourly; 6-hour cache requested | CC BY 4.0, visible attribution required | **Connected** |
+| Commerce Commission (New Zealand) | 2 | `comcom.govt.nz/…/Fuel-price-monitoring-Data-to-<date>.xlsx` | New Zealand: Regular 91, Premium 95, diesel | Fortnightly | CC BY 4.0 NZ | **Connected** (category B, national mean) |
 | OGRA (Pakistan) | — | `https://ogra.org.pk/price-publications` (PDF per effective date) | Pakistan, authoritative | Near-daily | Public record | **Documented, not parsed** |
+| MBIE (New Zealand) | — | `mbie.govt.nz/…/weekly-table.csv` | New Zealand, authoritative | Weekly | CC BY 4.0 NZ | **Blocked**: whole domain behind an Imperva challenge since May 2026 |
 
 Notes that matter:
 

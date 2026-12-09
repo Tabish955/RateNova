@@ -91,12 +91,38 @@ The workbook prefixes every element with `x:`. Stripping the prefix from the wor
 not from its shared strings made every date, fuel label and heading an empty cell while the
 numbers survived, which looked exactly like a sheet with no table in it.
 
+## The European Union, twenty-seven countries at once
+
+| Country group | Source | Category | Endpoint | Fetch | Licence |
+| --- | --- | --- | --- | --- | --- |
+| 27 member states | EC Weekly Oil Bulletin (DG Energy) | A | `energy.ec.europa.eu/document/download/264c2d0f…_en` | XLSX, weekly, ~17 KB | Public access, no explicit licence |
+
+This is the largest single jump available and the reason the spreadsheet reader was written
+first. One small workbook carries Euro-super 95, automotive gas oil, heating gas oil and LPG
+motor fuel for every member state, in EUR per 1000 litres, dated the Monday the prices were
+collected and published on the Thursday.
+
+Four things it does deliberately:
+
+- **The weighted averages are not countries.** The file ends with `EUR27_2020` and `Euro
+  Area 20` rows. They are dropped, because an EU-wide average presented as somebody's
+  national price would be the exact mistake the brief forbids.
+- **The date comes from inside the file**, not from the file name or the clock. The
+  Commission's link names go stale; the day in the sheet does not.
+- **Products are found by their headings, never by column number.** The headings are printed
+  in three languages in one cell, and a parser that counted columns would put heating oil in
+  the diesel field the first time the sheet was reordered.
+- **Heavy fuel oil is not read.** It is priced per tonne, and a tonne of heavy fuel oil is
+  not a litre without a density the file does not publish.
+
+Heating gas oil is stored as `kerosene`, with the grade string saying what it is, because
+that is the nearest honest key in the catalogue and the label travels with the number.
+
 ## Documented but not integrated
 
 | Source | Country | Category | Why not |
 | --- | --- | --- | --- |
 | OGRA | PK | A | Publishes PDF notices, no machine-readable endpoint. The transcription remains the route. |
-| European Commission Weekly Oil Bulletin | EU | A | XLSX only. The spreadsheet reader now exists and this is the next source to read. |
 | GOV.UK Fuel Finder | GB | C | Station-level feed behind registration and an API key. A national figure would be ours, calculated and labelled as such. |
 | US EIA | US | A | To be read through the weekly XLSX downloads rather than the API, so no key and no account are needed. |
 | Statistics Canada 18-10-0001-01 | CA | A | JSON POST API; monthly, so it can never be presented as a current pump price. |
@@ -112,11 +138,11 @@ coverage until the code reads it.
 
 | Measure | Before | After |
 | --- | --- | --- |
-| Countries with a category A source read | 0 | 1 (Malaysia) |
+| Countries with a category A source read | 0 | 28 (Malaysia and the 27 EU member states) |
 | Countries with a category B source read | 1 (Pakistan) | 2 (Pakistan, New Zealand) |
-| Countries relying on the aggregator alone | 179 | 178 |
-| Sources read on every sweep | 3 | 5 |
-| Sources documented in the registry | 3 | 15 |
+| Countries relying on the aggregator alone | 179 | 151 |
+| Sources read on every sweep | 3 | 6 |
+| Sources documented in the registry | 3 | 16 |
 | Sources blocked, with the reason recorded | 0 | 3 (`eia-us`, `uk-fuel-finder`, `nz-mbie`) |
 
 Verified in production on 9 December 2026: `fuel_source_runs` shows `my-data-gov … ok: true,

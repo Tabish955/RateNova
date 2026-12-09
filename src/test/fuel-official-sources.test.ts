@@ -8,6 +8,7 @@ import {
   nzComcom,
 } from '../lib/fuel/providers/nz-comcom'
 import { readXlsx, readXlsxSheets, excelDay } from '../lib/fuel/xlsx'
+import { toObservations as europe, EC_OIL_BULLETIN_META, EU_CODES } from '../lib/fuel/providers/ec-oil-bulletin'
 import { providersForCountry, PROVIDER_META } from '../lib/fuel/providers'
 import type { SourceObservation } from '../lib/fuel/types'
 
@@ -402,6 +403,90 @@ describe('reading a spreadsheet', () => {
     expect(excelDay('46350')).toBe('2026-11-24')
     expect(excelDay('Date')).toBeNull()
     expect(excelDay('12')).toBeNull()
+  })
+})
+
+/**
+ * The bulletin's real shape, trimmed to three countries and one average row.
+ *
+ * The headings are printed in three languages in one cell, the units sit in the row below
+ * the headings, and the price date sits in the first cell of that same row. The last row is
+ * a weighted average, not a country, and must never reach the store.
+ */
+const EU_ROWS = [
+  [
+    'in EUR',
+    'Euro-super 95  (I)',
+    'Gas oil automobile Automotive gas oil Dieselkraftstoff (I)',
+    'Gas oil de chauffage Heating gas oil Heizöl (II)',
+    'Fuel oil - Schweres Heizöl (III) Soufre',
+    'GPL pour moteur LPG motor fuel',
+  ],
+  ['2026-11-30', '1000 l', '1000 l', '1000 l', 't', '1000 l'],
+  ['Austria', '1,531.00', '1,901.00', '1,644.65', '', ''],
+  ['Spain', '1,497.17', '1,731.46', '1,312.63', '761.18', '1,142.30'],
+  ['Sweden', '1,324.34', '1,784.99', '1,616.10', '951.66', ''],
+  [
+    'CE/EC/EG EUR27_2020 (IV) Moyenne pondérée Weighted average Gewichteter Durchschnitt',
+    '1,745.40',
+    '1,954.87',
+    '1,540.36',
+    '764.81',
+    '943.91',
+  ],
+]
+
+describe('the European Union, from the Weekly Oil Bulletin', () => {
+  const rows = europe(EU_ROWS, RETRIEVED)
+  const find = (country: string, fuel: string) =>
+    rows.find((row) => row.country === country && row.fuel === fuel)
+
+  it('reads euros per thousand litres as euros per litre', () => {
+    expect(find('ES', 'petrol_regular')?.price).toBeCloseTo(1.49717, 5)
+    expect(find('ES', 'diesel')?.price).toBeCloseTo(1.73146, 5)
+    for (const row of rows) {
+      expect(row.currency).toBe('EUR')
+      expect(row.unit).toBe('litre')
+      expect(row.pricePerLitre).toBeCloseTo(row.price, 6)
+    }
+  })
+
+  it('dates every price with the day the bulletin declares, not the day it was fetched', () => {
+    for (const row of rows) expect(row.observedAt).toBe('2026-11-30T00:00:00.000Z')
+  })
+
+  it('never stores the weighted average as a country', () => {
+    expect(rows.some((row) => /EUR27|Euro Area|CE\/EC/u.test(row.countryName))).toBe(false)
+    expect(new Set(rows.map((row) => row.country))).toEqual(new Set(['AT', 'ES', 'SE']))
+    // 1,745.40 is the EU-27 average and must not appear as anybody's price.
+    expect(rows.some((row) => Math.abs(row.price - 1.7454) < 0.00001)).toBe(false)
+  })
+
+  it('maps each column to the fuel it actually is', () => {
+    expect(find('ES', 'diesel')?.grade).toContain('Automotive gas oil')
+    expect(find('ES', 'kerosene')?.grade).toContain('Heating gas oil')
+    expect(find('ES', 'lpg')?.price).toBeCloseTo(1.1423, 5)
+    // Fuel oil is sold by the tonne and is not read at all.
+    expect(find('ES', 'other')).toBeUndefined()
+  })
+
+  it('skips a country with no figure for a product rather than inventing one', () => {
+    expect(find('AT', 'lpg')).toBeUndefined()
+    expect(find('SE', 'lpg')).toBeUndefined()
+    expect(find('AT', 'petrol_regular')?.price).toBeCloseTo(1.531, 5)
+  })
+
+  it('is category A, covers the twenty-seven, and says it is an average', () => {
+    expect(EC_OIL_BULLETIN_META.category).toBe('A')
+    expect(EC_OIL_BULLETIN_META.tier).toBe(1)
+    expect(EU_CODES).toHaveLength(27)
+    expect(new Set(EU_CODES).size).toBe(27)
+    expect(find('ES', 'petrol_regular')?.definition).toBe('national_average')
+    expect(EC_OIL_BULLETIN_META.note).toMatch(/not countries and are not stored/)
+  })
+
+  it('refuses a layout it cannot read instead of guessing', () => {
+    expect(() => europe([['nothing', 'useful']], RETRIEVED)).toThrow(/unrecognised bulletin layout/)
   })
 })
 

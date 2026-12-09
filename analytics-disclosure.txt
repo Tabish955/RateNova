@@ -1,1 +1,0 @@
-Built with Vite, React 19, TypeScript and hand-written CSS. Google Analytics 4 is used for aggregate traffic measurement; no account is required.
