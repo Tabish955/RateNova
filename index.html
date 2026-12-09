@@ -9,28 +9,39 @@
       name="description"
       content="Convert between currencies, digital assets and metals at dated daily reference rates. No account, no markup, no invented live number."
     />
-    <title>Rate Nova | Free Currency Converter</title>
+    <title>RateNova | Free Currency Converter</title>
     <link rel="canonical" href="https://ratenova.vercel.app/" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="author" content="Rate Nova" />
+    <meta name="author" content="RateNova" />
     <meta
       name="keywords"
       content="currency converter, exchange rates, fuel prices, petrol price by country, dated reference rates, USD to PKR, crypto prices, gold price"
     />
     <link rel="alternate" hreflang="en" href="https://ratenova.vercel.app/" />
     <link rel="alternate" hreflang="x-default" href="https://ratenova.vercel.app/" />
-    <meta name="twitter:title" content="Rate Nova | Free Currency Converter" />
+    <meta name="twitter:title" content="RateNova | Free Currency Converter" />
     <meta
       name="twitter:description"
       content="Convert between currencies, crypto and metals at dated reference rates. No account, no markup, no invented live number."
     />
-    <!-- Google Analytics 4 -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-20NXVYKB9D"></script>
+    <!-- Google Analytics 4, and nothing else: aggregate page counts, no advertising
+         signal, no cross-site profile. The tag is not even requested when the browser
+         has asked to be left alone (Do Not Track or Global Privacy Control), and the
+         whole snippet is pinned by hash in the Content-Security-Policy, so no third
+         script can ride along with it. -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-20NXVYKB9D');
+      (function () {
+        var dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+        if (dnt === '1' || navigator.globalPrivacyControl === true) return;
+        var tag = document.createElement('script');
+        tag.async = true;
+        tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-20NXVYKB9D';
+        document.head.appendChild(tag);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', 'G-20NXVYKB9D');
+      })();
     </script>
     <!-- End Google Analytics 4 -->
 
@@ -42,8 +53,8 @@
             "@type": "WebSite",
             "@id": "https://ratenova.vercel.app/#website",
             "url": "https://ratenova.vercel.app/",
-            "name": "Rate Nova",
-            "alternateName": "ratenova",
+            "name": "RateNova",
+            "alternateName": ["ratenova", "Rate Nova"],
             "description": "Dated daily reference rates for currencies, digital assets and metals, plus national fuel prices with the evidence behind each figure.",
             "inLanguage": "en",
             "publisher": { "@id": "https://ratenova.vercel.app/#publisher" }
@@ -51,16 +62,16 @@
           {
             "@type": "Organization",
             "@id": "https://ratenova.vercel.app/#publisher",
-            "name": "Rate Nova",
+            "name": "RateNova",
             "url": "https://ratenova.vercel.app/",
             "logo": "https://ratenova.vercel.app/icon-512.png",
-            "sameAs": ["https://github.com/Tabish955/CurrencyConverter"]
+            "sameAs": ["https://github.com/Tabish955/RateNova"]
           },
           {
             "@type": "SoftwareSourceCode",
-            "name": "Rate Nova",
+            "name": "RateNova",
             "description": "A currency converter and national fuel price reference that states the date behind every figure, published as open source.",
-            "codeRepository": "https://github.com/Tabish955/CurrencyConverter",
+            "codeRepository": "https://github.com/Tabish955/RateNova",
             "license": "https://opensource.org/licenses/MIT",
             "programmingLanguage": ["TypeScript", "CSS"],
             "runtimePlatform": "Web browser",
@@ -69,7 +80,7 @@
           },
           {
             "@type": "WebApplication",
-            "name": "Rate Nova currency converter",
+            "name": "RateNova currency converter",
             "url": "https://ratenova.vercel.app/",
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Any",
@@ -80,27 +91,50 @@
           },
           {
             "@type": "Dataset",
-            "name": "Rate Nova national fuel prices",
+            "name": "RateNova national fuel prices",
             "url": "https://ratenova.vercel.app/fuel-prices",
-            "description": "National petrol, diesel, kerosene and LPG prices by country, in local currency and USD, each with its effective date and the number of independent sources that agree.",
+            "description": "National petrol, diesel, kerosene and LPG prices for 180 countries, in local currency and USD, each with its effective date, its price definition and the number of independent sources that agree.",
             "isAccessibleForFree": true,
             "creator": { "@id": "https://ratenova.vercel.app/#publisher" },
-            "license": "https://ratenova.vercel.app/method"
+            "license": "https://ratenova.vercel.app/method",
+            "keywords": ["fuel prices", "petrol price", "diesel price", "LPG price", "kerosene price", "price by country", "open data"],
+            "spatialCoverage": { "@type": "Place", "name": "Worldwide, one row per country" },
+            "temporalCoverage": "2026-01-01/..",
+            "measurementTechnique": "Official national publications, cross-checked against a second independent source; a figure is published only with the date it took effect.",
+            "variableMeasured": ["Petrol price per litre", "Diesel price per litre", "Kerosene price per litre", "LPG price per kilogram", "United States dollar equivalent"],
+            "distribution": [
+              {
+                "@type": "DataDownload",
+                "name": "JSON API, one row per country and fuel",
+                "contentUrl": "https://ratenova.vercel.app/api/v1/fuel-prices",
+                "encodingFormat": "application/json"
+              },
+              {
+                "@type": "DataDownload",
+                "name": "JSON API, one country in full with its history",
+                "contentUrl": "https://ratenova.vercel.app/api/v1/fuel-prices/country/ES",
+                "encodingFormat": "application/json"
+              }
+            ],
+            "isBasedOn": [
+              "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en",
+              "https://www.comcom.govt.nz"
+            ]
           }
         ]
       }
     </script>
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Rate Nova | Free Currency Converter" />
-    <meta property="og:site_name" content="Rate Nova" />
-    <meta name="application-name" content="Rate Nova" />
-    <meta name="apple-mobile-web-app-title" content="Rate Nova" />
-    <meta property="og:image" content="https://ratenova.vercel.app/og.png?v=4" />
-    <meta property="og:image:secure_url" content="https://ratenova.vercel.app/og.png?v=4" />
+    <meta property="og:title" content="RateNova | Free Currency Converter" />
+    <meta property="og:site_name" content="RateNova" />
+    <meta name="application-name" content="RateNova" />
+    <meta name="apple-mobile-web-app-title" content="RateNova" />
+    <meta property="og:image" content="https://ratenova.vercel.app/og.png?v=5" />
+    <meta property="og:image:secure_url" content="https://ratenova.vercel.app/og.png?v=5" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Rate Nova: every rate, dated" />
+    <meta property="og:image:alt" content="RateNova: every rate, dated" />
     <meta property="og:locale" content="en_GB" />
     <meta property="og:url" content="https://ratenova.vercel.app/" />
     <meta
@@ -108,8 +142,8 @@
       content="Convert between currencies, crypto and metals at dated reference rates. No account, no markup, no invented live number."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://ratenova.vercel.app/og.png?v=4" />
-    <meta name="twitter:image:alt" content="Rate Nova: every rate, dated" />
+    <meta name="twitter:image" content="https://ratenova.vercel.app/og.png?v=5" />
+    <meta name="twitter:image:alt" content="RateNova: every rate, dated" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png?v=2" sizes="32x32" type="image/png" />
@@ -129,14 +163,14 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div id="boot" role="status" aria-label="Loading ratenova">
+    <div id="boot" role="status" aria-label="Loading RateNova">
       <span class="boot-lockup">
         <svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
           <rect width="32" height="32" rx="8.5" fill="#16130D" />
           <path d="M7.2 23.2 12.6 17.4 16.2 20.2 20.6 14.6" fill="none" stroke="#F4F0E6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M24.6 4.1 25.89 7.11 28.9 8.4 25.89 9.69 24.6 12.7 23.31 9.69 20.3 8.4 23.31 7.11Z" fill="#79C4A6" />
         </svg>
-        <span class="boot-word">ratenova</span>
+        <span class="boot-word">RateNova</span>
       </span>
     </div>
     <style>

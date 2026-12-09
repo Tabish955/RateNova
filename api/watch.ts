@@ -24,9 +24,17 @@
 import { MIRRORS, collectNewest, parseRatesFile } from '../src/lib/rate-source.js'
 import { beginJson, commitStamp, firstValue, readQuery, serverGetJson } from '../src/lib/rate-http.js'
 import { nextDay } from '../src/lib/format.js'
+import { allow, clientKey } from '../src/lib/insight-guard.js'
 
 const CODE = /^[a-z0-9]{2,12}$/i
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * One held request costs one function slot and up to eighty upstream probes, so
+ * the allowance is tighter than the plain reads. A page holds one request at a
+ * time and only while its tab is visible, which is a few per minute at most.
+ */
+const WATCH_POLICY = { burst: 30, burstMs: 60_000, day: 3_000, dayMs: 24 * 60 * 60 * 1000 }
 
 /** A probe is a tiny 404 or a small JSON file; it should not be given a long leash. */
 const PROBE_TIMEOUT_MS = 5_000
@@ -76,6 +84,13 @@ export default async function handler(req, res) {
 
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ error: 'Use GET.' })
+    return
+  }
+
+  const quota = allow(`watch:${clientKey(req.headers ?? {})}`, WATCH_POLICY)
+  if (!quota.ok) {
+    res.setHeader('Retry-After', String(quota.retryAfter))
+    res.status(429).json({ ok: false, error: 'Too many watches open. Try again in a minute.' })
     return
   }
 

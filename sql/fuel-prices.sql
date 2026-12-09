@@ -95,6 +95,11 @@ alter table fuel_source_runs enable row level security;
 alter table fuel_sync_locks enable row level security;
 alter table fuel_meta enable row level security;
 
+-- Belt and brace. RLS with no policies already refuses everyone but the service
+-- role, but a public key with no table privileges cannot even ask: `/rest/v1/...`
+-- answers 401 instead of an empty 200 that looks like a working API.
+revoke all on table fuel_prices, fuel_source_runs, fuel_sync_locks, fuel_meta from anon, authenticated;
+
 -- A year of tidying in one statement, for when the history table has grown: keep the
 -- newest 400 superseded rows per country, fuel and source. Run it by hand.
 -- delete from fuel_prices f using (

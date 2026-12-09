@@ -280,7 +280,7 @@ describe('Converter', () => {
     expect(blob.size).toBeGreaterThan(800)
     expect(click).toHaveBeenCalledTimes(1)
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement
-    expect(anchor.download).toMatch(/^ratenova-USD-PKR-\d{4}-\d{2}-\d{2}\.pdf$/)
+    expect(anchor.download).toMatch(/^RateNova-USD-PKR-\d{4}-\d{2}-\d{2}\.pdf$/)
   })
 
   it('adds a separate pair, converted from its own base', async () => {

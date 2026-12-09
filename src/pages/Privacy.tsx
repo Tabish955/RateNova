@@ -36,8 +36,13 @@ export function PrivacyPage() {
             usage events, and identifiers associated with browser cookies. This information is used to measure and improve the site.
           </p>
           <p>
-            Google processes this analytics data under Google's own privacy terms. You can limit collection by using a browser
-            or network ad blocker, adjusting cookie or privacy settings, or using Google's opt-out tools.
+            <strong>If your browser asks not to be tracked, the tag is never requested.</strong> RateNova checks Do Not Track and
+            Global Privacy Control before it loads anything from Google: either signal means no analytics script, no request, no
+            cookie. That is a stricter default than the law asks of us.
+          </p>
+          <p>
+            Google processes this analytics data under Google's own privacy terms. Beyond the two signals above, you can limit
+            collection with a browser or network ad blocker, with cookie or privacy settings, or with Google's opt-out tools.
           </p>
         </div>
       </section>

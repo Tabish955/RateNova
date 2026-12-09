@@ -173,7 +173,7 @@ function content(doc: SlipDocument): { ops: string; images: Placement[] } {
     )
   }
 
-  ops.push(text('F2', 22, INK, MARGIN, 792, 'ratenova'))
+  ops.push(text('F2', 22, INK, MARGIN, 792, 'RateNova'))
   ops.push(text('F1', 8, ACCENT, RIGHT - 132, 794, doc.eyebrow.toUpperCase(), 1.8))
   ops.push(rule(778, ACCENT, 0.9))
 
@@ -298,7 +298,7 @@ export function buildSlipPdf(doc: SlipDocument): Uint8Array {
   const objects: Array<{ dict: string; body?: Uint8Array }> = [
     { dict: '<< /Type /Catalog /Pages 3 0 R >>' },
     {
-      dict: `<< /Title (${escapePdf(doc.title)}) /Producer (ratenova) /Creator (ratenova) >>`,
+      dict: `<< /Title (${escapePdf(doc.title)}) /Producer (RateNova) /Creator (RateNova) >>`,
     },
     { dict: '<< /Type /Pages /Kids [4 0 R] /Count 1 >>' },
     {

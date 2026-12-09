@@ -722,7 +722,7 @@ export function Converter({ initial, currencies, onChange }: Props) {
           will differ.
         </p>
         <p className="slip-foot">
-          Printed {formatDateTimeLocal(serverNow())} · ratenova
+          Printed {formatDateTimeLocal(serverNow())} · RateNova
         </p>
       </div>
 

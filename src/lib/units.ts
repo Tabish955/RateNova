@@ -1,7 +1,7 @@
 /**
  * What a currency code actually *is*.
  *
- * ratenova lists fiat currencies, digital assets, precious metals and units of
+ * RateNova lists fiat currencies, digital assets, precious metals and units of
  * account side by side. The rate API hands back a flat code → name map, so the
  * distinctions live here: one place that knows which codes are coins, which are
  * metals, which have a country behind them, and which vector mark to show.

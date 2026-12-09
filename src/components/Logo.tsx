@@ -6,7 +6,7 @@ type MarkProps = {
 }
 
 /**
- * The ratenova mark: a mint nova over a rising rate tick, set in an ink tile.
+ * The RateNova mark: a mint nova over a rising rate tick, set in an ink tile.
  * Drawn as a component rather than an image so it inherits the theme tokens and
  * stays sharp at any size, from the 16px favicon to the 64px masthead.
  */

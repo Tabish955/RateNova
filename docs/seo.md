@@ -1,4 +1,4 @@
-# Getting Rate Nova indexed
+# Getting RateNova indexed
 
 Two jobs: make the site findable, and make the repository findable. The repository half is
 in the README; this file is the site half, in the order that gets results fastest.
@@ -128,3 +128,25 @@ repository does about each, including the two that were deliberately refused.
 - Bing Webmaster → **Search performance**, same idea.
 - Both consoles accept a second owner. If you want an analytics tool as well, Vercel
   Analytics is one switch in the project dashboard and needs no script tag.
+
+## 8. Answer engines, in 2026
+
+Search is no longer the only door. A large share of "what is the dollar rate today"
+questions now end in a generated answer, and a generated answer quotes whatever it can
+read cleanly. Three things make this site easy to quote, and all three are in the repo:
+
+- **`/llms.txt`** — one plain-text page describing the site, its API, its licence and how
+  to cite a figure *with its date*. Cheap to maintain, and it is what a model crawler
+  reads when it wants a summary rather than a scrape.
+- **`robots.txt` names the crawlers explicitly.** `GPTBot`, `OAI-SearchBot`,
+  `ChatGPT-User`, `ClaudeBot`, `Claude-SearchBot`, `PerplexityBot` and `Google-Extended`
+  each get `Allow: /` and `Disallow: /api/`, so a blocked-by-default bot policy cannot
+  quietly remove the site from the answers people read.
+- **Structured data that matches the pages.** `WebSite`, `Organization`,
+  `SoftwareSourceCode`, `WebApplication` and a `Dataset` that carries its two API
+  distributions, its spatial and temporal coverage and the variables it measures — plus a
+  `FAQPage` emitted by the FAQ page itself from its own content, never hand-written twice.
+
+The one rule that matters for a rate site: **every quotable figure carries its date in the
+same sentence.** A citation without the date is a citation of the wrong number, and the
+method page says so before a reader has to ask.
