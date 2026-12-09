@@ -1,8 +1,8 @@
 # Security contact for RateNova (https://ratenova.vercel.app).
 # Served as text/plain at /.well-known/security.txt per RFC 9116.
 
-Contact: https://github.com/Tabish955/CurrencyConverter/security/advisories/new
+Contact: https://github.com/Tabish955/RateNova/security/advisories/new
 Expires: 2027-11-23T00:00:00.000Z
 Preferred-Languages: en
 Canonical: https://ratenova.vercel.app/.well-known/security.txt
-Policy: https://github.com/Tabish955/CurrencyConverter/blob/main/SECURITY.md
+Policy: https://github.com/Tabish955/RateNova/blob/main/SECURITY.md

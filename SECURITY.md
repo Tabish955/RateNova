@@ -9,7 +9,7 @@ page loads one analytics tag. If any of that is wrong, we want to hear it.
 
 Use GitHub's private advisory form:
 
-**https://github.com/Tabish955/CurrencyConverter/security/advisories/new**
+**https://github.com/Tabish955/RateNova/security/advisories/new**
 
 It is private, it reaches the maintainer directly, and it keeps the report and the
 fix in one place. Please do not open a public issue for a live weakness, and please

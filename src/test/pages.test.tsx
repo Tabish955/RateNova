@@ -62,7 +62,7 @@ describe('Pages', () => {
     renderAt('/')
     const footer = screen.getByRole('contentinfo')
     const repo = within(footer).getByRole('link', { name: /Open source, MIT/ })
-    expect(repo).toHaveAttribute('href', 'https://github.com/Tabish955/CurrencyConverter')
+    expect(repo).toHaveAttribute('href', 'https://github.com/Tabish955/RateNova')
     expect(repo).toHaveAttribute('target', '_blank')
     expect(repo.getAttribute('rel')).toMatch(/noreferrer/)
 
@@ -70,8 +70,8 @@ describe('Pages', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { level: 2, name: 'Open source' })).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'github.com/Tabish955/CurrencyConverter' }),
-    ).toHaveAttribute('href', 'https://github.com/Tabish955/CurrencyConverter')
+      screen.getByRole('link', { name: 'github.com/Tabish955/RateNova' }),
+    ).toHaveAttribute('href', 'https://github.com/Tabish955/RateNova')
   })
 
   it('publishes what it stores and sends', async () => {

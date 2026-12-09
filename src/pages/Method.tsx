@@ -24,7 +24,7 @@ export function MethodPage() {
           <p>
             The code is at {''}
             <a className="text-link" href={BRAND.repo} target="_blank" rel="noreferrer noopener">
-              github.com/Tabish955/CurrencyConverter
+              github.com/Tabish955/RateNova
             </a>
             . If a figure is wrong, or a source has changed its shape, an issue there is the fastest route to a fix —
             and a pull request is welcome.

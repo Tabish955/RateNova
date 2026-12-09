@@ -6,9 +6,9 @@
 > rate. Every published number carries the day it is true for.
 
 Canonical: https://ratenova.vercel.app/
-Source: https://github.com/Tabish955/CurrencyConverter
+Source: https://github.com/Tabish955/RateNova
 Licence: MIT
-Contact: https://github.com/Tabish955/CurrencyConverter/security/advisories/new
+Contact: https://github.com/Tabish955/RateNova/security/advisories/new
 
 ## What it does
 
