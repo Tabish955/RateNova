@@ -115,21 +115,20 @@ function xlsx(sheets: string[][], options: { prefix?: string; shared?: string[] 
   ])
 }
 
-/** The Commission's headings, with a cost column sitting next to each retail column. */
-const NZ_HEADER = [
-  'Date',
-  'Retail price (91) (cents per litre, CPL)',
-  'Refined cost (14-day average) (cents per litre, CPL)',
-  'Retail price (95) (cents per litre, CPL)',
-  'Retail price (Diesel) (cents per litre, CPL)',
-]
-
+/** The Commission's real headings and row shape, with blank rows above them. */
 const NZ_SHEET = [
-  ['Fuel price monitoring - data to 24 November 2026'],
-  NZ_HEADER,
-  ['2026-07-18', '295', '240', '315', '245'],
-  ['2026-11-10', '330', '300', '360', '290'],
-  ['2026-11-24', '325', '252', '345', '295'],
+  ['', '', '', ''],
+  ['', '', '', ''],
+  ['DATE', 'FUEL_TYPE', 'REFINED_COSTS', 'RETAIL_PRICES_AVG'],
+  ['18/07/2026', '91', '240', '295'],
+  ['18/07/2026', '95', '248', '315'],
+  ['18/07/2026', 'Diesel', '180', '245'],
+  ['10/11/2026', '91', '300', '330'],
+  ['10/11/2026', '95', '330', '360'],
+  ['10/11/2026', 'Diesel', '260', '290'],
+  ['24/11/2026', '91', '252', '325'],
+  ['24/11/2026', '95', '260', '345'],
+  ['24/11/2026', 'Diesel', '230', '295'],
 ]
 
 function byFuel(rows: SourceObservation[]): Record<string, SourceObservation> {
@@ -182,7 +181,7 @@ describe('Malaysia, from the government open-data file', () => {
 describe('New Zealand, from the Commerce Commission spreadsheet', () => {
   const rows = byFuel(newZealand(NZ_SHEET, RETRIEVED, '2026-11-24'))
 
-  it('reads the newest day, converts cents to dollars, and keeps the three fuels', () => {
+  it('reads the long table: newest day per fuel, cents to dollars, three fuels', () => {
     expect(rows.petrol_regular.price).toBeCloseTo(3.25, 4)
     expect(rows.petrol_premium.price).toBeCloseTo(3.45, 4)
     expect(rows.diesel.price).toBeCloseTo(2.95, 4)
@@ -195,9 +194,15 @@ describe('New Zealand, from the Commerce Commission spreadsheet', () => {
   })
 
   it('never reads the refined cost column as a retail price', () => {
-    // 252 is the 14-day refined cost for the same day and sits directly beside the price.
+    // 252 is the refined cost on the same row and one column to the left of the price.
     expect(rows.petrol_regular.price).not.toBeCloseTo(2.52, 4)
+    expect(rows.diesel.price).not.toBeCloseTo(2.3, 4)
     expect(rows.petrol_regular.grade).toContain('national mean')
+  })
+
+  it('reads day/month/year dates the way the file writes them', () => {
+    // 24/11/2026 is 24 November, not 11 month 24.
+    expect(rows.diesel.observedAt).toBe('2026-11-24T00:00:00.000Z')
   })
 
   it('is a national average published by a regulator, not a price anyone is obliged to charge', () => {
@@ -211,6 +216,18 @@ describe('New Zealand, from the Commerce Commission spreadsheet', () => {
     expect(() => newZealand([['Something else'], ['1', '2', '3']], RETRIEVED, null)).toThrow(
       /unrecognised sheet layout/,
     )
+  })
+
+  it('ignores a fuel label it does not publish, and days with no price', () => {
+    const mixed = [
+      ['DATE', 'FUEL_TYPE', 'REFINED_COSTS', 'RETAIL_PRICES_AVG'],
+      ['24/11/2026', '98', '260', '355'],
+      ['25/11/2026', '91', '252', ''],
+      ['24/11/2026', '91', '252', '325'],
+    ]
+    const out = byFuel(newZealand(mixed, RETRIEVED, null))
+    expect(Object.keys(out)).toEqual(['petrol_regular'])
+    expect(out.petrol_regular.price).toBeCloseTo(3.25, 4)
   })
 
   it('finds the newest spreadsheet linked from the reports page', () => {
