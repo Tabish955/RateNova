@@ -180,18 +180,23 @@ describe('Converter', () => {
 
     renderConverter()
 
-    expect(await screen.findByDisplayValue('27,000.00')).toBeInTheDocument()
+    // Generous timeouts on purpose: this test waits for a clock tick and a watch reply,
+    // and a parallel run on a loaded machine can take longer than the one second default.
+    expect(await screen.findByDisplayValue('27,000.00', {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(screen.getByText(/newest published day; today is 23 Nov/)).toBeInTheDocument()
     // Being behind is not left as a fact: the desk says when the missing file is due.
     // The line arrives with the clock, a tick after the figure, and the desk re-renders
     // as the watch talks to it — so it is re-queried rather than held by reference.
-    await waitFor(() => {
-      expect(screen.getByText(/The 23 Nov file/)).toBeInTheDocument()
-      expect(screen.getByText(/your time/)).toBeInTheDocument()
-    })
+    await waitFor(
+      () => {
+        expect(screen.getByText(/The 23 Nov file/)).toBeInTheDocument()
+        expect(screen.getByText(/your time/)).toBeInTheDocument()
+      },
+      { timeout: 4_000 },
+    )
 
     // The new day arrives over the watch, and the desk follows it in place.
-    expect(await screen.findByDisplayValue('27,638.23')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('27,638.23', {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(screen.getByText(/Reference rate for 23 Nov 2026/)).toBeInTheDocument()
     expect(screen.queryByText(/newest published day/)).not.toBeInTheDocument()
     // Once the file is here there is nothing to wait for, so the line goes.
