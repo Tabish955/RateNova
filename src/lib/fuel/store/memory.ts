@@ -184,6 +184,11 @@ export function createMemoryStore(seed?: { rows?: StoredRow[]; version?: number 
       return { lastSyncAt }
     },
 
+    /** The memory store has no registry of its own; the provider list stands in. */
+    async sources() {
+      return []
+    },
+
     async setLastSync(at: string) {
       lastSyncAt = at
     },

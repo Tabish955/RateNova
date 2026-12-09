@@ -69,6 +69,11 @@ export type FuelStore = {
   /** True when this caller now holds the lock. */
   lock(key: string, holder: string, ttlMs: number): Promise<ReleaseLock | null>
   meta(): Promise<{ lastSyncAt: string | null }>
+  /**
+   * The source registry, if this store keeps one. Empty for the memory store, and for a
+   * database that has not been migrated yet: the code's own provider list then stands in.
+   */
+  sources(): Promise<unknown[]>
   setLastSync(at: string): Promise<void>
   /** A short, honest description of where the data lives, for `/status`. */
   describe(): string

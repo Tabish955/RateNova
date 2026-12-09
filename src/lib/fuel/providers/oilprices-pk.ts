@@ -34,6 +34,8 @@ export const OILPRICES_META: SourceMeta = {
   licence: 'CC BY 4.0',
   kind: "OGRA's notified maximum ex-depot prices, transcribed from the notification PDFs",
   tier: 1,
+  category: 'B',
+  covers: ['PK'],
   countries: 'Pakistan',
   fuels: 'Motor spirit (petrol), high-speed diesel, kerosene, LPG',
   refreshMs: 15 * 60 * 1000,

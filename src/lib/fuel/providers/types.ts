@@ -16,12 +16,17 @@ import type { SourceMeta, SourceObservation } from '../types.js'
 /** Server-side JSON fetch with a deadline: `serverGetJson` in `src/lib/rate-http.ts`. */
 export type GetJson = (url: string, signal?: AbortSignal) => Promise<unknown>
 
+/** The same, for the CSV and text endpoints governments publish. */
+export type GetText = (url: string, signal?: AbortSignal) => Promise<string>
+
 export type ProviderContext = {
   /** Milliseconds since the epoch, from the server clock. */
   now: number
   /** ISO calendar day in UTC, for providers that want a day rather than an instant. */
   today: string
   getJson: GetJson
+  /** CSV and plain-text sources. A provider that needs this says so by using it. */
+  getText: GetText
 }
 
 export type Provider = {

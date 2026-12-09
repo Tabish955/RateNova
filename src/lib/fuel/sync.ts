@@ -27,12 +27,14 @@ import type { Provider, ProviderContext } from './providers/types.js'
 import type { FuelStore, UsdConverter } from './store/types.js'
 import { enabledProviders, providersForCountry } from './providers/index.js'
 import { collectNewest } from '../rate-source.js'
-import { serverGetJson } from '../rate-http.js'
-import type { GetJson } from './providers/types.js'
+import { serverGetJson, serverGetText } from '../rate-http.js'
+import type { GetJson, GetText } from './providers/types.js'
 
 const LOCK_KEY = 'fuel-sync'
 const LOCK_TTL_MS = 90_000
 const FETCH_TIMEOUT_MS = 9_000
+/** A government CSV: New Zealand's is 2.8 MB, and a slow mirror should still finish. */
+const TEXT_TIMEOUT_MS = 20_000
 const USD_TTL_MS = 30 * 60 * 1000
 /** Failure backoff: 2, 4, 8 … minutes, capped at an hour. */
 const BACKOFF_BASE_MS = 2 * 60 * 1000
@@ -175,6 +177,7 @@ export type SyncOptions = {
   /** Ask these providers instead of the registry. Used by the tests; the app never sets it. */
   providers?: Provider[]
   getJson?: GetJson
+  getText?: GetText
 }
 
 /**
@@ -243,6 +246,9 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
   const now = options.now ?? Date.now()
   const store = options.store
   const getJson = options.getJson ?? serverGetJson(FETCH_TIMEOUT_MS)
+  // Government CSVs are large — New Zealand's weekly table is a couple of megabytes — so
+  // the text deadline is shorter than the JSON one. Half a table is worse than none.
+  const getText = options.getText ?? serverGetText(TEXT_TIMEOUT_MS)
   const country = options.country?.toUpperCase()
 
   const candidates = options.providers ?? (country ? providersForCountry(country) : enabledProviders())
@@ -289,8 +295,18 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
         try {
           observations =
             country && provider.fetchCountry
-              ? await provider.fetchCountry(country, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
-              : await provider.fetchAll({ now, today: new Date(now).toISOString().slice(0, 10), getJson })
+              ? await provider.fetchCountry(country, {
+                  now,
+                  today: new Date(now).toISOString().slice(0, 10),
+                  getJson,
+                  getText,
+                })
+              : await provider.fetchAll({
+                  now,
+                  today: new Date(now).toISOString().slice(0, 10),
+                  getJson,
+                  getText,
+                })
           if (country && !provider.fetchCountry) {
             observations = observations.filter((row) => row.country === country)
           }
@@ -337,7 +353,12 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
     }
 
     if (needingHistory.length) {
-      await backfillHistory(needingHistory, store, { now, today: new Date(now).toISOString().slice(0, 10), getJson })
+      await backfillHistory(needingHistory, store, {
+        now,
+        today: new Date(now).toISOString().slice(0, 10),
+        getJson,
+        getText,
+      })
     }
 
     // Only a sweep that actually read a provider is a sync; filling an archive is not.

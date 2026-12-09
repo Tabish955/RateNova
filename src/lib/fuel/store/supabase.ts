@@ -20,6 +20,7 @@ import type { FuelPriceRecord, ProviderRun, SourceObservation } from '../types.j
 import type { ApplyResult, FuelStore, HistoryRow, ReleaseLock, UsdConverter } from './types.js'
 
 const ROWS = 'fuel_prices'
+const SOURCES = 'fuel_sources'
 const RUNS = 'fuel_source_runs'
 const LOCKS = 'fuel_sync_locks'
 const META = 'fuel_meta'
@@ -417,6 +418,21 @@ export function createSupabaseStore(env: Record<string, string | undefined> = re
 
     async meta() {
       return { lastSyncAt: await metaValue('last_sync') }
+    },
+
+    /**
+     * The source registry table.
+     *
+     * Missing table or missing read permission both mean the same thing to a caller —
+     * nothing to add to the code's own list — so a failure here is swallowed rather than
+     * allowed to break a price page.
+     */
+    async sources() {
+      try {
+        return await request<unknown[]>(`${SOURCES}?select=*&order=name.asc`)
+      } catch {
+        return []
+      }
     },
 
     async setLastSync(at: string) {

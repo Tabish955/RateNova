@@ -49,6 +49,21 @@ export type VerificationStatus =
 /** Where a provider sits in the order of authority. Lower is stronger. */
 export type SourceTier = 1 | 2 | 3
 
+/**
+ * Who actually publishes the number, kept apart from how strong the evidence is.
+ *
+ * A country can have a perfectly good price and still fail category A: a private site
+ * transcribing a regulator's PDF is not the regulator. Collapsing these into one
+ * "verified" flag is how a site ends up claiming 180 official sources when it has none,
+ * so the letters are stored, shown and reported separately from the verification status.
+ */
+export type SourceCategory =
+  | 'A' // government or regulator publishes the price or the national dataset itself
+  | 'B' // government publishes it, an outside party collects the observations
+  | 'C' // an authorised reporting system publishes station-level data
+  | 'D' // an independent source, used to corroborate an official one
+  | 'E' // one private aggregator, nothing to check it against
+
 export type SourceMeta = {
   /** Stable id, also the value stored on every row this provider wrote. */
   id: string
@@ -59,6 +74,10 @@ export type SourceMeta = {
   /** What kind of thing the provider publishes, in the provider's own words. */
   kind: string
   tier: SourceTier
+  /** A–E, as defined above. Required: a source without a category is not admitted. */
+  category: SourceCategory
+  /** ISO codes this provider answers for, or `'world'` for a global one. */
+  covers: 'world' | string[]
   countries: string
   fuels: string
   /** How often we are permitted to ask. Milliseconds. */

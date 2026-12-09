@@ -21,6 +21,7 @@ export function Footer() {
           <Link to="/rates">Rates</Link>
           <Link to="/method">Method and limits</Link>
           <Link to="/faq">Questions</Link>
+          <Link to="/sources">Sources</Link>
           <Link to="/privacy">Privacy and data</Link>
           <Link to="/terms">Terms</Link>
         </nav>

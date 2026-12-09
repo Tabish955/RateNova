@@ -255,7 +255,21 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
   it('publishes the catalogue and the licence of every provider', async () => {
     const { body } = await call(typesHandler, { url: '/api/v1/fuel-prices/types' })
     expect(body.data.fuels).toHaveLength(11)
-    expect(body.data.providers.map((provider: any) => provider.id)).toEqual(['oilprices-pk', 'autoones-pk', 'openvan'])
+    // Order is the order of authority: a government file, then its national
+    // corroborators, then the worldwide aggregator that covers everything else.
+    expect(body.data.providers.map((provider: any) => provider.id)).toEqual([
+      'my-data-gov',
+      'nz-mbie',
+      'oilprices-pk',
+      'autoones-pk',
+      'openvan',
+    ])
+    // Every admitted source states its category, and a country-specific one says which
+    // country it covers, so the site can show who is behind a figure.
+    for (const provider of body.data.providers as Array<{ category?: string; covers?: unknown }>) {
+      expect(['A', 'B', 'C', 'D', 'E']).toContain(provider.category)
+      expect(provider.covers === 'world' || Array.isArray(provider.covers)).toBe(true)
+    }
     expect(body.data.providers.every((provider: any) => provider.licence && provider.home)).toBe(true)
     expect(body.data.statuses.disputed).toContain('disagree')
   })
@@ -266,7 +280,7 @@ describe('GET /api/v1/fuel-prices/countries, /types and /status', () => {
     expect(body.data.version).toBeGreaterThan(0)
     expect(body.data.persistent).toBe(false)
     expect(body.data.countries.monitored).toBe(2)
-    expect(body.data.providers).toHaveLength(3)
+    expect(body.data.providers).toHaveLength(5)
     expect(body.data.providers.every((provider: any) => typeof provider.enabled === 'boolean')).toBe(true)
   })
 
