@@ -238,18 +238,6 @@ The thirteen files under `api/` carry no type annotations and every relative imp
 
 The suite includes tests that would normally live in a staging environment: the deploy rehearsal above, a check that every file in the fuel library is traced into the bundle (listed or not), and a check that the sitemap and robots files agree with the routes.
 
-## The screenshots are real
-
-[`scripts/capture-screenshots.mjs`](scripts/capture-screenshots.mjs) opens the site in a real browser and photographs it: light and dark, desktop and mobile, the rate sheet, the fuel index, a country page and the method page. The social card in `public/og.png` is composed from that same photograph and the site's own `.woff2` typeface, so a shared link looks like the page behind it.
-
-```bash
-npm install --no-save playwright
-npx playwright install chromium
-node scripts/capture-screenshots.mjs        # against https://ratenova.vercel.app
-BASE_URL=http://localhost:4173 node scripts/capture-screenshots.mjs
-```
-
-The captures in this repository were taken in a sandbox with no internet, so the API answers were replayed from a fixture file (`FIXTURES=/path/to/fixtures.json`). The markup, the styles, the fonts, the interactions and the layout are the real ones; the numbers come out of a drawer. Run the same script with no `FIXTURES` set and it photographs whatever is deployed, live data and all.
 
 ## Documentation
 
