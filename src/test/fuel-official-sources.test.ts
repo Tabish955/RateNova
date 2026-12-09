@@ -348,6 +348,10 @@ describe('fetching the Commission file end to end', () => {
 })
 
 describe('reading a spreadsheet', () => {
+  it('refuses an oversized archive before attempting to parse it', async () => {
+    await expect(readXlsxSheets(new Uint8Array(8 * 1024 * 1024 + 1))).rejects.toThrow(/compressed-size limit/)
+  })
+
   it('reads an XLSX written with a namespace prefix and skipped cells', async () => {
     const rows = await readXlsx(
       xlsx(

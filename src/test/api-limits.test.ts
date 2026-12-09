@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import handler, { resetCollections } from '../../api/rates'
 import { allow, clientKey, resetLimits } from '../lib/insight-guard'
+import { guard as fuelApiGuard } from '../../api/v1/fuel-prices/_shared'
 
 /**
  * The ceilings in front of the read-only endpoints.
@@ -47,6 +48,47 @@ describe('clientKey', () => {
   it('prefers x-real-ip and falls back to a single bucket', () => {
     expect(clientKey({ 'x-real-ip': '198.51.100.7', 'x-forwarded-for': '1.2.3.4' })).toBe('198.51.100.7')
     expect(clientKey({})).toBe('unknown')
+  })
+})
+
+describe('fuel API request identity', () => {
+  it('does not let a caller rotate the left-most forwarded address to evade the per-IP limit', () => {
+    const trustedIp = '198.51.100.77'
+    const response = {
+      setHeader: vi.fn(),
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn(),
+    }
+
+    for (let index = 0; index < 120; index += 1) {
+      expect(
+        fuelApiGuard(
+          {
+            method: 'GET',
+            headers: {
+              'x-real-ip': trustedIp,
+              'x-forwarded-for': `spoof-${index}, ${trustedIp}`,
+            },
+          },
+          response,
+        ),
+      ).toBe(true)
+    }
+
+    expect(
+      fuelApiGuard(
+        {
+          method: 'GET',
+          headers: {
+            'x-real-ip': trustedIp,
+            'x-forwarded-for': `another-spoof, ${trustedIp}`,
+          },
+        },
+        response,
+      ),
+    ).toBe(false)
+    expect(response.status).toHaveBeenCalledWith(429)
+    expect(response.setHeader).toHaveBeenCalledWith('Retry-After', expect.any(String))
   })
 })
 

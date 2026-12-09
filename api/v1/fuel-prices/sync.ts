@@ -2,11 +2,11 @@
 /**
  * POST /api/v1/fuel-prices/sync — the scheduler's way in.
  *
- * Protected by `FUEL_SYNC_TOKEN`, compared in constant time. With no token
- * configured the endpoint refuses to run at all (503) rather than falling open: an
- * unprotected endpoint that spends other people's rate limits is worse than an
- * unconfigured one. The token lives only in the server environment; the browser
- * never sees it and cannot call this route.
+ * Protected by `FUEL_SYNC_TOKEN`, accepted only as an Authorization Bearer header
+ * on POST. With no token configured the endpoint refuses to run at all (503) rather
+ * than falling open: an unprotected endpoint that spends other people's rate limits
+ * is worse than an unconfigured one. Credentials are never accepted in URLs, where
+ * they can escape into request logs, browser history, or referrer data.
  *
  * Called by whichever clock is deployed: the Cloudflare Worker in `ops/fuel-cron` every
  * fifteen minutes, or the GitHub Action in `.github/workflows/fuel-sync.yml` every two
@@ -38,17 +38,19 @@ function authorised(req) {
   if (!expected) {
     return { ok: false, status: 503, error: 'FUEL_SYNC_TOKEN is not configured on this deployment, so the sync endpoint is closed.' }
   }
-  const bearer = String(header(req, 'authorization')).replace(/^Bearer\s+/i, '').trim()
-  const supplied = bearer || firstValue(readQuery(req).token)
-  if (!supplied) return { ok: false, status: 401, error: 'Missing token.' }
-  const same = digest(supplied).length === digest(expected).length && timingSafeEqual(digest(supplied), digest(expected))
-  return same ? { ok: true } : { ok: false, status: 401, error: 'That token is not the one this deployment expects.' }
+  const match = /^Bearer\s+(\S+)$/i.exec(String(header(req, 'authorization')).trim())
+  const supplied = match?.[1]
+  if (!supplied) return { ok: false, status: 401, error: 'Missing bearer token.' }
+  const suppliedDigest = digest(supplied)
+  const expectedDigest = digest(expected)
+  return timingSafeEqual(suppliedDigest, expectedDigest)
+    ? { ok: true }
+    : { ok: false, status: 401, error: 'That token is not the one this deployment expects.' }
 }
 
 export default async function handler(req, res) {
   openJson(res)
-  const method = req.method || 'GET'
-  if (method !== 'POST' && method !== 'GET') {
+  if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Use POST.' })
     return
   }

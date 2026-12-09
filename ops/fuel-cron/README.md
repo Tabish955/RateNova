@@ -25,9 +25,10 @@ the request allowance.
 
 Without a terminal, in the dashboard: Workers & Pages → **Create** → **Start with
 Hello World!** → name it → **Deploy** → **Edit code** → select the sample and replace it
-with `worker.js` → **Deploy**. Then Settings → Variables and Secrets → secret
-`FUEL_SYNC_TOKEN`, and Settings → Trigger Events → Cron Triggers → `*/15 * * * *`. Open
-the Worker's URL once to run a sweep by hand: `"ok": true` means the token matches.
+with `worker.js` → **Deploy**. Then Settings → Variables and Secrets → set both
+`FUEL_SYNC_TOKEN` and `CRON_TOKEN`, and Settings → Trigger Events → Cron Triggers →
+`*/15 * * * *`. To run a manual sweep, send a POST to the Worker's URL with the
+`x-cron-token` header; an unconfigured token or a GET request is refused.
 
 Do **not** use Create → *Upload your static files*. That box publishes pre-built static
 assets and rejects any JavaScript file with "This uploader does not yet support projects
@@ -41,7 +42,7 @@ With a terminal:
 2. `npx wrangler secret put FUEL_SYNC_TOKEN` and paste the same token that is set in
    Vercel as `FUEL_SYNC_TOKEN`. Vercel keeps that variable write-only, so if it is no
    longer to hand, make a new one with `openssl rand -hex 32` and update Vercel first.
-3. Optional: `npx wrangler secret put CRON_TOKEN` to guard the manual trigger.
+3. Set `CRON_TOKEN` with `npx wrangler secret put CRON_TOKEN`; it is required to authorize the public manual-trigger route. Scheduled runs do not need this header.
 4. `npx wrangler deploy`.
 5. Check it: `npx wrangler tail`, then wait for the next quarter hour. One JSON line
    per sweep, with each provider's count and any error.
