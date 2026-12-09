@@ -135,7 +135,7 @@ describe('Converter', () => {
 
   it('moves to a newly published day without a reload', async () => {
     // Yesterday's file is on screen; the watch answers the moment today's exists.
-    let held = 0
+    let publishNewDay: ((response: Response) => void) | undefined
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -151,23 +151,10 @@ describe('Converter', () => {
           return { ok: false, status: 404, json: async () => ({}) } as unknown as Response
         }
         if (url.startsWith('/api/watch')) {
-          held += 1
-          if (held > 1) {
-            return new Promise<Response>((_resolve, reject) => {
-              init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
-            })
-          }
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              changed: true,
-              base: 'usd',
-              date: TEST_TODAY,
-              rates: USD_TABLE,
-              source: 'probe',
-            }),
-          } as unknown as Response
+          return new Promise<Response>((resolve, reject) => {
+            publishNewDay = resolve
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+          })
         }
         // Every mirror still has yesterday's file.
         return {
@@ -183,7 +170,7 @@ describe('Converter', () => {
     // Generous timeouts on purpose: this test waits for a clock tick and a watch reply,
     // and a parallel run on a loaded machine can take longer than the one second default.
     expect(await screen.findByDisplayValue('27,000.00', {}, { timeout: 4_000 })).toBeInTheDocument()
-    expect(screen.getByText(/newest published day; today is 23 Nov/)).toBeInTheDocument()
+    expect(await screen.findByText(/newest published day; today is 23 Nov/)).toBeInTheDocument()
     // Being behind is not left as a fact: the desk says when the missing file is due.
     // The line arrives with the clock, a tick after the figure, and the desk re-renders
     // as the watch talks to it — so it is re-queried rather than held by reference.
@@ -194,6 +181,22 @@ describe('Converter', () => {
       },
       { timeout: 4_000 },
     )
+
+    // Keep the watch open until the stale state has been observed; only then
+    // simulate publication of today's file. This avoids a timing race where a
+    // fast mock advances the UI before the assertions inspect yesterday's state.
+    await waitFor(() => expect(publishNewDay).toBeTypeOf('function'))
+    publishNewDay?.({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        changed: true,
+        base: 'usd',
+        date: TEST_TODAY,
+        rates: USD_TABLE,
+        source: 'probe',
+      }),
+    } as unknown as Response)
 
     // The new day arrives over the watch, and the desk follows it in place.
     expect(await screen.findByDisplayValue('27,638.23', {}, { timeout: 4_000 })).toBeInTheDocument()
