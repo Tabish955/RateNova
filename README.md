@@ -259,6 +259,7 @@ The captures in this repository were taken in a sandbox with no internet, so the
 | [docs/fuel-coverage.md](docs/fuel-coverage.md) | Country-by-country coverage, and what is still missing |
 | [docs/seo.md](docs/seo.md) | Search Console, IndexNow, structured data, AI crawlers, and what the code already does |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability, scope, and the checks the test suite enforces |
+| [docs/announcement.md](docs/announcement.md) | The open-sourcing post, in three lengths, for wherever this gets shared |
 | [DESIGN.md](DESIGN.md) | The design doctrine: palette, type, composition, motion |
 | [sql/fuel-prices.sql](sql/fuel-prices.sql) | The Postgres schema behind the fuel pages |
 | [ops/fuel-cron](ops/fuel-cron) | The Cloudflare Worker that owns the sweep schedule |
@@ -285,6 +286,7 @@ public/
   flags/ (180)  marks/  logo, mark, favicon, social card, manifest, robots, llms.txt
   .well-known/security.txt  the disclosure contact, where a scanner looks for it
 scripts/                capture-screenshots.mjs, check-bulletin.mjs
+docs/                   seo.md, fuel-prices.md, fuel-coverage.md, announcement.md
 tests/                  deployment rehearsal, SEO files
 docs/screenshots/       the images in this README
 ```
