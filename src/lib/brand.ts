@@ -8,6 +8,9 @@ export const BRAND = {
   site: 'ratenova.vercel.app',
   description:
     'Convert between currencies, digital assets and metals at dated daily reference rates. No account, no markup, no invented live number.',
+  /** Where the code lives, and under what terms. One place, so no page can drift. */
+  repo: 'https://github.com/Tabish955/CurrencyConverter',
+  licence: 'MIT',
   assets: {
     mark: '/mark.svg',
     lockup: '/logo.svg',

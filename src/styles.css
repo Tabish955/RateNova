@@ -2370,6 +2370,34 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
+/* The licence line. Small, but it is the one thing on the page that says the numbers
+   can be checked rather than believed, so it sits in the brand column where it is read. */
+.footer-open {
+  margin-top: 10px;
+}
+
+.footer-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink-soft) 35%, transparent);
+  padding-bottom: 1px;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.footer-repo:hover,
+.footer-repo:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.footer-repo svg {
+  flex: none;
+  opacity: 0.8;
+}
+
 /* Currency picker */
 
 .picker {

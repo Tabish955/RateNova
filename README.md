@@ -7,7 +7,7 @@
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
 [![Tests](https://img.shields.io/badge/tests-289%20passing-0c5c46?style=flat-square)](#run-it)
-[![Bundle](https://img.shields.io/badge/bundle-130%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
+[![Bundle](https://img.shields.io/badge/bundle-131%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
 [![No accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy)
 
