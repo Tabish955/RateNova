@@ -57,6 +57,30 @@ export function serverGetJson(timeoutMs: number): GetJson {
   }
 }
 
+/**
+ * A server-side text fetch, for the CSV endpoints governments publish.
+ *
+ * Same deadline rules as the JSON one, and the same refusal to cache: a price file that
+ * arrives from a cache is a price file with an unknown date.
+ */
+export function serverGetText(timeoutMs: number): (url: string, signal?: AbortSignal) => Promise<string> {
+  return async (url, signal) => {
+    const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined
+    const deadline =
+      signal && timeout && typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([signal, timeout])
+        : signal ?? timeout
+
+    const response = await fetch(url, {
+      signal: deadline,
+      headers: { Accept: 'text/csv, text/plain;q=0.9, */*;q=0.5' },
+      cache: 'no-store',
+    })
+    if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
+    return response.text()
+  }
+}
+
 /** Vercel exports the deployed commit; read without importing Node types. */
 export function commitStamp(): string {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env

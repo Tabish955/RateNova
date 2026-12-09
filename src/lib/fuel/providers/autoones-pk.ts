@@ -31,6 +31,8 @@ export const AUTOONES_META: SourceMeta = {
   licence: 'Free to use; credit appreciated, not required',
   kind: 'OGRA-notified petrol and diesel, republished daily',
   tier: 2,
+  category: 'B',
+  covers: ['PK'],
   countries: 'Pakistan',
   fuels: 'Petrol, high-speed diesel',
   refreshMs: 15 * 60 * 1000,

@@ -31,6 +31,8 @@ export const OPENVAN_META: SourceMeta = {
   licence: 'CC BY 4.0',
   kind: 'Worldwide retail prices built from official bulletins and station data',
   tier: 3,
+  category: 'E',
+  covers: 'world',
   countries: '170+ countries',
   fuels: 'Petrol, premium, super, diesel, premium diesel, LPG, CNG, E85, kerosene',
   refreshMs: 6 * 60 * 60 * 1000,

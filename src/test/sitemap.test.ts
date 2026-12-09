@@ -95,7 +95,10 @@ describe('GET /sitemap.xml', () => {
     expect(body).toContain('<loc>https://ratenova.vercel.app/privacy</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices/PK</loc>')
     expect(body).toContain('<loc>https://ratenova.vercel.app/fuel-prices/IN</loc>')
-    expect(body).toContain('<lastmod>2026-12-08</lastmod>')
+    // The country rows carry the day their price was verified; the fixed pages carry the
+    // day the sitemap was generated, which is the wall clock and therefore not asserted
+    // to a literal date here.
+    expect(body).toMatch(/<loc>https:\/\/ratenova\.vercel\.app\/fuel-prices\/PK<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
     expect(body.trimEnd().endsWith('</urlset>')).toBe(true)
   })
 

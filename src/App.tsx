@@ -7,6 +7,7 @@ import { PairPage } from './pages/Pair'
 import { MethodPage } from './pages/Method'
 import { FaqPage } from './pages/Faq'
 import { TermsPage } from './pages/Terms'
+import { SourcesPage } from './pages/Sources'
 import { NotFoundPage } from './pages/NotFound'
 import { PrivacyPage } from './pages/Privacy'
 import { FuelPricesPage } from './pages/FuelPrices'
@@ -40,6 +41,7 @@ export function App() {
             <Route path="/method" element={<MethodPage />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/sources" element={<SourcesPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

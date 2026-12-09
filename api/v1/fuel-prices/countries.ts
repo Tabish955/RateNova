@@ -25,6 +25,7 @@ const CORE_PAGES = [
   { path: '/fuel-prices', priority: '0.9', changefreq: 'daily' },
   { path: '/method', priority: '0.5', changefreq: 'monthly' },
   { path: '/faq', priority: '0.6', changefreq: 'monthly' },
+  { path: '/sources', priority: '0.6', changefreq: 'weekly' },
   { path: '/privacy', priority: '0.2', changefreq: 'yearly' },
   { path: '/terms', priority: '0.2', changefreq: 'yearly' },
 ]
