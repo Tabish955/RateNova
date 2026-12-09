@@ -16,6 +16,16 @@ import type { Provider } from '../lib/fuel/providers/types'
 
 const NOW = Date.parse('2026-12-10T09:00:00Z')
 
+function slowProvider(ms: number): Provider {
+  const base = hangingProvider()
+  return {
+    ...base,
+    meta: { ...base.meta, id: 'slow' },
+    fetchAll: () =>
+      new Promise((resolve) => setTimeout(() => resolve([]), ms)),
+  }
+}
+
 function hangingProvider(): Provider {
   return {
     meta: {
@@ -66,6 +76,37 @@ describe('a provider that never answers', () => {
       expect(outcome.runs).toHaveLength(1)
       expect(outcome.runs[0].error).toMatch(/did not answer within 12s/)
       expect(outcome.changed).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a provider that outlives the response', () => {
+  it('writes the attempt down before it finishes, then the result', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = createMemoryStore()
+      setStore(store)
+
+      const pending = runSync({
+        store,
+        providers: [slowProvider(3_000)],
+        now: NOW,
+        force: true,
+        getJson: async () => ({}),
+      })
+      await vi.advanceTimersByTimeAsync(1_600)
+      const early = await store.runs('slow')
+      // Without this the ledger showed nothing at all for a provider that was asked and
+      // then frozen mid-fetch, which reads exactly like one that was never asked.
+      expect(early.map((run) => run.error)).toContain('started; no result recorded before the response was sent')
+
+      await vi.advanceTimersByTimeAsync(1_600)
+      const outcome = await pending
+      expect(outcome.runs[0].ok).toBe(false)
+      const late = await store.runs('slow')
+      expect(late.length).toBeGreaterThan(early.length)
     } finally {
       vi.useRealTimers()
     }

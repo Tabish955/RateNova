@@ -43,6 +43,16 @@ const FETCH_TIMEOUT_MS = 9_000
  * provider with an outage, and an outage is something to record, not something to wait on.
  */
 const PROVIDER_TIMEOUT_MS = 12_000
+/**
+ * How long a provider may take before the ledger admits it is still going.
+ *
+ * A function stops spending money when it answers, so work after the response is not
+ * guaranteed to finish. When a provider outlived the response the ledger used to show
+ * nothing at all, which reads exactly like a provider that was never asked. This writes
+ * the attempt down while it is still in flight, so the next investigation sees "started,
+ * no result recorded" instead of silence.
+ */
+const SLOW_MARK_MS = 1_500
 /** A government CSV: New Zealand's is 2.8 MB, and a slow mirror should still finish. */
 const TEXT_TIMEOUT_MS = 12_000
 const USD_TTL_MS = 30 * 60 * 1000
@@ -328,6 +338,21 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
         let inserted = 0
         let unchanged = 0
 
+        const inFlight = setTimeout(() => {
+          void store
+            .logRun({
+              source: provider.meta.id,
+              startedAt,
+              finishedAt: startedAt,
+              ok: false,
+              records: 0,
+              countries: 0,
+              ms: 0,
+              error: 'started; no result recorded before the response was sent',
+            })
+            .catch(() => undefined)
+        }, SLOW_MARK_MS)
+
         try {
           const context = {
             now,
@@ -346,6 +371,8 @@ async function execute(options: SyncOptions): Promise<SyncOutcome> {
           }
         } catch (failure) {
           error = failure instanceof Error ? failure.message : 'the provider could not be reached'
+        } finally {
+          clearTimeout(inFlight)
         }
 
         const elapsed = Date.now() - began
