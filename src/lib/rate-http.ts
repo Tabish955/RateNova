@@ -73,7 +73,14 @@ export function serverGetText(timeoutMs: number): (url: string, signal?: AbortSi
 
     const response = await fetch(url, {
       signal: deadline,
-      headers: { Accept: 'text/csv, text/plain;q=0.9, */*;q=0.5' },
+      headers: {
+        Accept: 'text/csv, text/plain;q=0.9, */*;q=0.5',
+        // A government site that 403s is usually refusing "undici" or an empty agent
+        // rather than the request itself. Saying who we are and where to complain is both
+        // politer and more likely to be allowed through a bot rule.
+        'User-Agent': 'RateNova/1.0 (+https://ratenova.vercel.app/method)',
+        'Accept-Language': 'en',
+      },
       cache: 'no-store',
     })
     if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
