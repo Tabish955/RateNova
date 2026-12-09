@@ -50,7 +50,7 @@ const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
     question: 'Do I need an account?',
     answer:
-      'No. There is no sign-in, no analytics and no cookie banner. Your pair, pinned codes and display currency are stored in this browser and never uploaded; clearing site data removes them.',
+      'No. There is no sign-in and no cookie banner. Your pair, pinned codes and display currency are stored in this browser and never uploaded; clearing site data removes them. The one thing we do measure is an anonymous aggregate page count in Google Analytics 4, described on the privacy page.',
   },
 ]
 
