@@ -6,7 +6,7 @@
 # ratenova
 
 [![Live site](https://img.shields.io/badge/live-ratenova.vercel.app-0c5c46?style=flat-square)](https://ratenova.vercel.app/)
-[![Tests](https://img.shields.io/badge/tests-273%20passing-0c5c46?style=flat-square)](#run-it)
+[![Tests](https://img.shields.io/badge/tests-274%20passing-0c5c46?style=flat-square)](#run-it)
 [![Bundle](https://img.shields.io/badge/bundle-133%20kB%20gzipped-0c5c46?style=flat-square)](#run-it)
 [![License](https://img.shields.io/badge/license-MIT-0c5c46?style=flat-square)](LICENSE)
 [![No accounts](https://img.shields.io/badge/accounts-none-5b5446?style=flat-square)](#privacy)
@@ -66,7 +66,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck and production build
 npm run preview    # serve the build
-npm test           # 273 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
+npm test           # 274 tests: parsing, marks, converter, table, chart, insights, brief, share text, palette, routing, theme, plus the deploy rehearsal
 ```
 
 `npm run dev` serves the five functions in `api/` — `insights`, `clock`, `rates`, `rate` and `watch` — through a small Vite middleware, so all of them can be tested locally with the same code Vercel runs. With no key configured the panel shows the arithmetic version — the intended fallback, not a failure.
