@@ -159,13 +159,13 @@ async function sheetNames(bytes: Uint8Array, entries: Map<string, Entry>): Promi
   const rels = entries.get('xl/_rels/workbook.xml.rels')
   if (!workbook || !rels) return names
   const relTargets = new Map<string, string>()
-  const relXml = decoder.decode(await readEntry(bytes, rels))
+  const relXml = localName(decoder.decode(await readEntry(bytes, rels)))
   for (const match of relXml.matchAll(/<Relationship\b[^>]*>/g)) {
     const id = /\bId="([^"]+)"/.exec(match[0])?.[1]
     const target = /\bTarget="([^"]+)"/.exec(match[0])?.[1]
     if (id && target) relTargets.set(id, target.replace(/^\/?xl\//, '').replace(/^\//, ''))
   }
-  const workbookXml = decoder.decode(await readEntry(bytes, workbook))
+  const workbookXml = localName(decoder.decode(await readEntry(bytes, workbook)))
   for (const match of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
     const name = /\bname="([^"]*)"/.exec(match[0])?.[1]
     const rid = /\br:id="([^"]+)"/.exec(match[0])?.[1]
@@ -188,7 +188,13 @@ export async function readXlsxSheets(bytes: Uint8Array): Promise<NamedSheet[]> {
   const names = await sheetNames(bytes, byName)
 
   const shared = byName.get('xl/sharedStrings.xml')
-  const sharedStrings = shared ? parseSharedStrings(decoder.decode(await readEntry(bytes, shared))) : []
+  // The prefix has to come off this file too. A workbook written by a tool that prefixes
+  // every element leaves `<x:si><x:t>` here, and a parser that only strips prefixes from
+  // the sheet then finds no strings at all: every heading and every date silently becomes
+  // an empty cell while the numbers survive, which reads like a file with no table in it.
+  const sharedStrings = shared
+    ? parseSharedStrings(localName(decoder.decode(await readEntry(bytes, shared))))
+    : []
 
   // Not every workbook names its sheets `sheet1.xml`. The New Zealand file's table sheet is
   // named for its contents, which a stricter pattern silently skips: the reader then sees
