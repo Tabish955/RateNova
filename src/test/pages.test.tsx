@@ -53,7 +53,7 @@ describe('Pages', () => {
 
     await user.click(within(nav).getByRole('link', { name: 'Method' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Method and limits' })).toBeInTheDocument()
-    expect(document.title).toBe('Rate Nova | How Every Rate Is Read')
+    expect(document.title).toBe('Rate Nova | Method and Limits')
   })
 
   it('publishes what it stores and sends', async () => {
@@ -61,7 +61,10 @@ describe('Pages', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy and data' })).toBeInTheDocument()
     expect(document.title).toBe('Rate Nova | Privacy and Data')
-    expect(screen.getByText(/No analytics, no advertising/)).toBeInTheDocument()
+    // Google Analytics was added after this page was written; what the page owes a reader
+    // is the true statement, not the old one.
+    expect(screen.getByText(/analytics does not receive the conversion figures/)).toBeInTheDocument()
+    expect(screen.getByText(/Google's own privacy terms/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /method page/i })).toHaveAttribute('href', '/method')
   })
 
