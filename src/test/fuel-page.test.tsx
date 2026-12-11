@@ -304,6 +304,18 @@ describe('the fuel prices page', () => {
     expect(within(de).getAllByRole('listitem').length).toBe(1)
   })
 
+  it('stars fuel-price countries and keeps the list on this device', async () => {
+    mockFuelApi({ changing: false })
+    const user = userEvent.setup()
+    renderAt('/fuel-prices')
+    const table = await screen.findByRole('table', { name: /National fuel prices/i })
+    const star = within(table).getByRole('button', { name: 'Star Pakistan' })
+    await user.click(star)
+    expect(within(table).getByRole('button', { name: 'Unstar Pakistan' })).toHaveAttribute('aria-pressed', 'true')
+    expect(JSON.parse(localStorage.getItem('rn.fuel-starred') ?? '[]')).toEqual(['PK'])
+    expect(screen.getByRole('region', { name: 'Fuel price alerts' })).toHaveTextContent('Follow countries')
+  })
+
   it('searches by name and by code without asking the server again', async () => {
     // The live channel is quiet here: this case is about typing, not about a price move.
     const fetchMock = mockFuelApi({ changing: false })

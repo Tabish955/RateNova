@@ -94,7 +94,7 @@ export function InsightPanel({ from, to, range, points }: Props) {
   const direction = change > 0.05 ? 'up' : change < -0.05 ? 'down' : 'flat'
 
   return (
-    <section className="readout" aria-labelledby={titleId}>
+    <section className="readout" id="pair-insights" aria-labelledby={titleId}>
       <div className="readout-head">
         <h3 className="label readout-title" id={titleId}>
           <SparkIcon /> AI insights

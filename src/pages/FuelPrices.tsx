@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CountryTable } from '../components/fuel/CountryTable'
 import { FuelStats } from '../components/fuel/FuelStats'
@@ -18,9 +18,33 @@ export function FuelPricesPage() {
   const query = params.get('q') ?? ''
   const onlyVerified = params.get('availability') === 'verified'
   const [search, setSearch] = useState(query)
+  const [starred, setStarred] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('rn.fuel-starred') ?? '[]') as string[] } catch { return [] }
+  })
+  const [notice, setNotice] = useState('')
 
   const countries = useFuelCountries()
   const live = useFuelStatus(() => countries.retry())
+
+  const toggleStar = (code: string) => {
+    setStarred((current) => {
+      const next = current.includes(code) ? current.filter((item) => item !== code) : [...current, code]
+      try { localStorage.setItem('rn.fuel-starred', JSON.stringify(next)) } catch { /* Keep the current page usable if storage is unavailable. */ }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (!countries.changed.size || !starred.length) return
+    const changedStarred = [...countries.changed.keys()].filter((code) => starred.includes(code))
+    if (!changedStarred.length) return
+    const names = changedStarred.map((code) => countries.data?.find((row) => row.code === code)?.name ?? code)
+    const message = `New fuel prices arrived for ${names.join(', ')}.`
+    setNotice(message)
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Fuel price update', { body: message, tag: 'fuel-price-update' })
+    }
+  }, [countries.changed, countries.data, starred])
   const now = Date.now()
 
   useDocumentTitle(
@@ -73,6 +97,17 @@ export function FuelPricesPage() {
       </section>
 
       <FuelStats status={live.status} live={!live.error} />
+
+      <section className="fuel-alert-settings" aria-label="Fuel price alerts">
+        <div><strong>Follow countries</strong><span>Star countries below to watch their price updates. Your list stays on this device.</span></div>
+        {'Notification' in window ? (
+          <button type="button" className="chip" onClick={async () => {
+            const result = await Notification.requestPermission()
+            setNotice(result === 'granted' ? 'Device notifications are enabled while RateNova is open.' : 'Notifications were not enabled. Updates will appear here while you are viewing fuel prices.')
+          }}>Enable device notifications</button>
+        ) : null}
+      </section>
+      {notice ? <p className="fuel-update-notice" role="status">{notice}</p> : null}
 
       <section className="section fuel-section" aria-label="Fuel prices">
         <div className="fuel-toolbar">
@@ -152,7 +187,7 @@ export function FuelPricesPage() {
           </p>
         ) : (
           <>
-            <CountryTable rows={rows} changed={countries.changed} now={now} />
+            <CountryTable rows={rows} changed={countries.changed} now={now} starred={starred} onToggleStar={toggleStar} />
             <p className="fuel-attribution">
               {rows.length === total
                 ? `${total} ${total === 1 ? 'country' : 'countries'} shown.`

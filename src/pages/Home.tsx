@@ -79,6 +79,26 @@ export function HomePage() {
 
   return (
     <>
+      <section className="home-converter section" aria-label="Currency converter">
+        <div className="home-converter-head">
+          <p className="label">Currency converter</p>
+          <p>Choose a pair and convert at the dated reference rate.</p>
+        </div>
+        <div className="hero-instrument">
+          <Converter
+            initial={conversion}
+            currencies={currenciesState.currencies}
+            onChange={handleChange}
+          />
+        </div>
+      </section>
+
+      <a className="insight-discovery" href="#pair-insights">
+        <span className="insight-discovery-icon" aria-hidden="true">✦</span>
+        <span><strong>AI insights are here</strong><small>Explore a plain-language read of how your currency pair has moved.</small></span>
+        <span aria-hidden="true">Explore ↓</span>
+      </a>
+
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title">Know the rate before you move the money.</h1>
@@ -102,13 +122,6 @@ export function HomePage() {
           </ul>
         </div>
 
-        <div className="hero-instrument">
-          <Converter
-            initial={conversion}
-            currencies={currenciesState.currencies}
-            onChange={handleChange}
-          />
-        </div>
       </section>
 
       <section className="section pair-grid" aria-label="Pair trend and alternative amounts">

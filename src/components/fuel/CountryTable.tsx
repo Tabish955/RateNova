@@ -28,10 +28,14 @@ export function CountryTable({
   rows,
   changed,
   now,
+  starred = [],
+  onToggleStar,
 }: {
   rows: CountryRow[]
   changed: Map<string, number>
   now: number
+  starred?: string[]
+  onToggleStar?: (code: string) => void
 }) {
   return (
     <table className="sheet fuel-table fuel-countries">
@@ -41,6 +45,7 @@ export function CountryTable({
       <thead>
         <tr>
           <th scope="col">Country</th>
+          {onToggleStar ? <th scope="col">Watch</th> : null}
           <th scope="col">National prices</th>
           <th scope="col">Evidence</th>
           <th scope="col" className="col-date">
@@ -64,6 +69,13 @@ export function CountryTable({
                   <span className="sheet-name">{row.name}</span>
                 </Link>
               </th>
+              {onToggleStar ? (
+                <td data-label="Watch">
+                  <button type="button" className="fuel-star" aria-pressed={starred.includes(row.code)} aria-label={`${starred.includes(row.code) ? 'Unstar' : 'Star'} ${row.name}`} onClick={() => onToggleStar(row.code)}>
+                    {starred.includes(row.code) ? '★' : '☆'}
+                  </button>
+                </td>
+              ) : null}
               <td data-label="Prices">
                 <ul className="fuel-mini">
                   {row.headline.map((price) => (
